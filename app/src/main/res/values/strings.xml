@@ -1,0 +1,60 @@
+<resources>
+    <string name="app_name">A212411_NurAinaNabiha_Norizal_Lab3</string>
+
+    <!-- Rental Details Labels -->
+    <string name="details">Details</string>
+    <string name="bedrooms">Bedrooms</string>
+    <string name="bathrooms">Bathrooms</string>
+    <string name="housemates">Housemates</string>
+    <string name="furnishing">Furnishing</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="deposit">Deposit</string>
+
+    <!-- Rental 1: Vista Bangi Apartment -->
+    <string name="rental_1_bedrooms">3 Bedrooms</string>
+    <string name="rental_1_bathrooms">2 Bathroom</string>
+    <string name="rental_1_housemates">7 Housemates</string>
+    <string name="rental_1_furnishing">Fully Furnished</string>
+    <string name="rental_1_wifi">Available</string>
+    <string name="rental_1_deposit">RM800</string>
+
+    <!-- Rental 2: Laman Midah Condominium -->
+    <string name="rental_2_bedrooms">4 Bedrooms</string>
+    <string name="rental_2_bathrooms">2 Bathroom</string>
+    <string name="rental_2_housemates">5 Housemates</string>
+    <string name="rental_2_furnishing">Fully Furnished</string>
+    <string name="rental_2_wifi">Available</string>
+    <string name="rental_2_deposit">RM1000</string>
+
+    <!-- Rental 3: Vista Bangi Apartment -->
+    <string name="rental_3_bedrooms">3 Bedrooms</string>
+    <string name="rental_3_bathrooms">2 Bathroom</string>
+    <string name="rental_3_housemates">8 Housemates</string>
+    <string name="rental_3_furnishing">Partially Furnished</string>
+    <string name="rental_3_wifi">Not Available</string>
+    <string name="rental_3_deposit">RM400</string>
+
+    <!-- Rental 4: Taman Perumahan Imperial Idaman -->
+    <string name="rental_4_bedrooms">4 Bedrooms</string>
+    <string name="rental_4_bathrooms">3 Bathroom</string>
+    <string name="rental_4_housemates">4 Housemates</string>
+    <string name="rental_4_furnishing">Partially Furnished</string>
+    <string name="rental_4_wifi">Available</string>
+    <string name="rental_4_deposit">RM700</string>
+
+    <!-- Rental 5: Residensi Ostia -->
+    <string name="rental_5_bedrooms">4 Bedrooms</string>
+    <string name="rental_5_bathrooms">3 Bathroom</string>
+    <string name="rental_5_housemates">9 Housemates</string>
+    <string name="rental_5_furnishing">Fully Furnished</string>
+    <string name="rental_5_wifi">Not Available</string>
+    <string name="rental_5_deposit">RM500</string>
+
+    <!-- Rental 6: Vista Hijauan Apartment -->
+    <string name="rental_6_bedrooms">4 Bedrooms</string>
+    <string name="rental_6_bathrooms">2 Bathroom</string>
+    <string name="rental_6_housemates">8 Housemates</string>
+    <string name="rental_6_furnishing">Not Furnished</string>
+    <string name="rental_6_wifi">Available</string>
+    <string name="rental_6_deposit">RM300</string>
+</resources>

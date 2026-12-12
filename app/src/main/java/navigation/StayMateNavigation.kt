@@ -1,0 +1,444 @@
+
+package com.example.a212411_nurainanabiha_norizal_Project2.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.House
+import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+import com.example.a212411_nurainanabiha_norizal_Project2.HomeScreen
+import com.example.a212411_nurainanabiha_norizal_Project2.screens.*
+import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
+
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.AppViewModelProvider
+
+
+// =====================================
+// NAVIGATION ROUTES
+// =====================================
+
+object Routes {
+
+    const val HOME = "home"
+    const val WISHLIST = "wishlist"
+    const val MY_RENTAL = "my_rental"
+    const val MESSAGES = "messages"
+    const val PROFILE = "profile"
+
+    const val ADD_LISTING = "add_listing"
+
+    const val RENTAL_DETAIL = "rental_detail/{rentalId}"
+
+    fun rentalDetail(rentalId: Int): String {
+        return "rental_detail/$rentalId"
+    }
+
+    const val CHAT = "chat/{rentalId}"
+
+    fun chat(rentalId: Int): String {
+        return "chat/$rentalId"
+    }
+}
+
+
+// =====================================
+// BOTTOM NAVIGATION ITEM
+// =====================================
+
+data class NavigationItem(
+    val route: String,
+    val title: String,
+    val icon: ImageVector
+)
+
+
+// =====================================
+// STAYMATE NAVIGATION
+// =====================================
+
+@Composable
+fun StayMateNavigation() {
+
+    val navController = rememberNavController()
+
+    // One shared ViewModel for the application
+    val stayMateViewModel: StayMateViewModel = viewModel(
+        factory = AppViewModelProvider.Factory
+    )
+
+    Scaffold(
+        bottomBar = {
+
+            val currentEntry by navController
+                .currentBackStackEntryAsState()
+
+            val currentRoute = currentEntry
+                ?.destination
+                ?.route
+
+            // Hide bottom navigation on Add Listing
+            if (currentRoute != Routes.ADD_LISTING) {
+                StayMateBottomBar(navController)
+            }
+        }
+    ) { innerPadding ->
+
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+
+            // =====================================
+            // HOME SCREEN
+            // =====================================
+
+            composable(Routes.HOME) {
+
+                HomeScreen(
+                    viewModel = stayMateViewModel,
+
+                    onLoginClick = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onRentalClick = { rentalId ->
+                        navController.navigate(
+                            Routes.rentalDetail(rentalId)
+                        )
+                    }
+                )
+            }
+
+
+            // =====================================
+            // WISHLIST SCREEN
+            // =====================================
+
+            composable(Routes.WISHLIST) {
+
+                WishlistScreen(
+                    viewModel = stayMateViewModel,
+
+                    onRentalClick = { rentalId ->
+                        navController.navigate(
+                            Routes.rentalDetail(rentalId)
+                        )
+                    },
+
+                    onLoginClick = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onExploreClick = {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.HOME) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+
+            // =====================================
+            // MY RENTAL SCREEN
+            // =====================================
+
+            composable(Routes.MY_RENTAL) {
+
+                MyRentalScreen(
+                    viewModel = stayMateViewModel,
+
+                    onAddListingClick = {
+                        navController.navigate(
+                            Routes.ADD_LISTING
+                        )
+                    },
+
+                    onLoginClick = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+
+            // =====================================
+            // ADD LISTING SCREEN
+            // =====================================
+
+            composable(Routes.ADD_LISTING) {
+
+                AddListingScreen(
+                    viewModel = stayMateViewModel,
+
+                    onListingAdded = {
+                        // Return after successful publishing
+                        navController.popBackStack()
+                    },
+
+                    onCancelClick = {
+                        // Return without publishing
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+
+            // =====================================
+            // MESSAGES SCREEN
+            // =====================================
+
+            composable(Routes.MESSAGES) {
+
+                MessagesScreen(
+                    viewModel = stayMateViewModel,
+
+                    onLoginClick = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onChatClick = { rentalId ->
+                        navController.navigate(
+                            Routes.chat(rentalId)
+                        )
+                    },
+
+                    onExploreClick = {
+                        navController.navigate(Routes.HOME) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+
+            // =====================================
+            // PROFILE SCREEN
+            // =====================================
+
+            composable(Routes.PROFILE) {
+
+                ProfileScreen(
+                    viewModel = stayMateViewModel
+                )
+            }
+
+
+            // =====================================
+            // RENTAL DETAILS SCREEN
+            // =====================================
+
+            composable(
+                route = Routes.RENTAL_DETAIL,
+
+                arguments = listOf(
+                    navArgument("rentalId") {
+                        type = NavType.IntType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val rentalId = backStackEntry.arguments
+                    ?.getInt("rentalId") ?: return@composable
+
+                RentalDetailScreen(
+                    rentalId = rentalId,
+                    viewModel = stayMateViewModel,
+
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+
+                    onChatClick = { selectedRentalId ->
+
+                        stayMateViewModel.startConversation(
+                            selectedRentalId
+                        )
+
+                        navController.navigate(
+                            Routes.chat(selectedRentalId)
+                        )
+                    },
+
+                    onLoginClick = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+
+            // =====================================
+            // CHAT CONVERSATION SCREEN
+            // =====================================
+
+            composable(
+                route = Routes.CHAT,
+
+                arguments = listOf(
+                    navArgument("rentalId") {
+                        type = NavType.IntType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val rentalId = backStackEntry.arguments
+                    ?.getInt("rentalId") ?: return@composable
+
+                ChatConversationScreen(
+                    rentalId = rentalId,
+                    viewModel = stayMateViewModel,
+
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+        }
+    }
+}
+
+
+// =====================================
+// BOTTOM NAVIGATION BAR
+// =====================================
+
+@Composable
+fun StayMateBottomBar(
+    navController: NavHostController
+) {
+
+    val items = listOf(
+
+        NavigationItem(
+            Routes.HOME,
+            "Home",
+            Icons.Default.Home
+        ),
+
+        NavigationItem(
+            Routes.WISHLIST,
+            "Wishlist",
+            Icons.Default.Favorite
+        ),
+
+        NavigationItem(
+            Routes.MY_RENTAL,
+            "My Rental",
+            Icons.Default.House
+        ),
+
+        NavigationItem(
+            Routes.MESSAGES,
+            "Messages",
+            Icons.Default.Message
+        ),
+
+        NavigationItem(
+            Routes.PROFILE,
+            "Profile",
+            Icons.Default.Person
+        )
+    )
+
+    val backStackEntry by navController
+        .currentBackStackEntryAsState()
+
+    val currentRoute = backStackEntry
+        ?.destination
+        ?.route
+
+    // Navigation bar uses the application theme
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+
+        items.forEach { item ->
+
+            NavigationBarItem(
+
+                selected = currentRoute == item.route,
+
+                onClick = {
+
+                    if (currentRoute != item.route) {
+
+                        navController.navigate(item.route) {
+
+                            popUpTo(
+                                navController.graph.startDestinationId
+                            ) {
+                                saveState = true
+                            }
+
+                            launchSingleTop = true
+                            restoreState = false
+                        }
+                    }
+                },
+
+                icon = {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = item.title
+                    )
+                },
+
+                label = {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                },
+
+                // All bottom navigation colors from Theme.kt
+                colors = NavigationBarItemDefaults.colors(
+
+                    selectedIconColor =
+                        MaterialTheme.colorScheme.primary,
+
+                    selectedTextColor =
+                        MaterialTheme.colorScheme.onSurface,
+
+                    indicatorColor =
+                        MaterialTheme.colorScheme.primaryContainer,
+
+                    unselectedIconColor =
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+
+                    unselectedTextColor =
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+    }
+}
