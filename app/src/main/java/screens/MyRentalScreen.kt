@@ -730,12 +730,7 @@ private fun ManagedListingsSection(
         )
     }
 
-    val myListings = viewModel.rentals.filter {
-        it.posterName.equals(
-            viewModel.userName,
-            ignoreCase = true
-        )
-    }
+    val myListings = viewModel.managedRentals
 
     // EMPTY MANAGED LISTINGS
 

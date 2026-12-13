@@ -20,6 +20,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.AuthRepository
 import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.UserProfileRepository
+import android.content.Context
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.CloudRentalRepository
+import com.example.a212411_nurainanabiha_norizal_Project2.data.mapper.toCloudRental
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 
 // Rental enquiry visible to the house representative
@@ -31,15 +36,34 @@ data class OwnerRentalEnquiry(
 
 
 class StayMateViewModel(
-    private val repository: StayMateRepository
+    private val repository: StayMateRepository,
+    private val context: Context
 ) : ViewModel() {
 
     // =====================================
     // RENTAL LISTINGS
     // =====================================
 
-    var rentals by mutableStateOf<List<Rental>>(rentalList)
+    private val cloudRentalRepository = CloudRentalRepository()
+
+    private val rentalIdManager = RentalIdManager(context)
+
+    private var localRentalIds: Set<Int> = emptySet()
+
+    var rentals by mutableStateOf<List<Rental>>(emptyList())
         private set
+
+    var cloudRentals by mutableStateOf<List<CloudRental>>(emptyList())
+        private set
+
+    var isRentalLoading by mutableStateOf(true)
+        private set
+
+    var rentalError by mutableStateOf("")
+        private set
+
+    val managedRentals: List<Rental>
+        get() = rentals.filter { canManage(it) }
 
     // =====================================
     // CURRENT USER & AUTHENTICATION
@@ -216,6 +240,71 @@ class StayMateViewModel(
         initializeDatabase()
         observeFavorites()
         restoreSession()
+        observeCloudRentals()
+    }
+
+    // =====================================
+// OBSERVE RENTALS FROM FIRESTORE
+// =====================================
+
+    private fun observeCloudRentals() {
+
+        viewModelScope.launch {
+
+            isRentalLoading = true
+
+            try {
+
+                cloudRentalRepository.observeRentals()
+                    .collect { listings ->
+
+                        // Store original Firestore data.
+                        cloudRentals = listings
+
+                        // Convert Firestore data into existing UI models.
+                        rentals = listings.map { cloudRental ->
+
+                            val localId = rentalIdManager.getLocalId(
+                                cloudRental.id
+                            )
+
+                            cloudRental.toModel(
+                                context = context,
+                                localId = localId
+                            )
+
+                        }.sortedBy { it.id }
+
+                        isRentalLoading = false
+                        rentalError = ""
+
+                        android.util.Log.d(
+                            "StayMateCloud",
+                            "Received ${listings.size} cloud rentals"
+                        )
+
+                        android.util.Log.d(
+                            "StayMateCloud",
+                            "UI updated with ${rentals.size} rentals"
+                        )
+                    }
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                isRentalLoading = false
+                rentalError = "Unable to load rental listings."
+
+                android.util.Log.e(
+                    "StayMateCloud",
+                    "Failed to retrieve cloud rentals",
+                    e
+                )
+            }
+        }
     }
 
     // =====================================
@@ -242,91 +331,69 @@ class StayMateViewModel(
 
         viewModelScope.launch {
 
-            // Convert initial student accounts into entities.
-            val initialStudents = initialDemoUsernames.map {
-                    username ->
+            try {
 
-                StudentEntity(
-                    username = username.lowercase(),
-                    tenantPreference =
-                        initialDemoTenantPreference(username)
+                // Prepare existing local student accounts.
+                val initialStudents = initialDemoUsernames.map { username ->
+
+                    StudentEntity(
+                        username = username.lowercase(),
+                        tenantPreference =
+                            initialDemoTenantPreference(username)
+                    )
+                }
+
+                // Preserve existing local rental records
+                // for Room wishlist foreign keys.
+                val initialRentals = rentalList.map {
+                    it.toEntity()
+                }
+
+                val initialRooms = rentalList.flatMap { rental ->
+
+                    rental.rooms.map { room ->
+                        room.toEntity(rental.id)
+                    }
+                }
+
+                repository.seedInitialData(
+                    students = initialStudents,
+                    rentals = initialRentals,
+                    rooms = initialRooms
                 )
-            }
 
-            // Convert existing rental models into entities.
-            val initialRentals = rentalList.map {
-                it.toEntity()
-            }
+                // Observe local data without overwriting cloud rentals.
+                combine(
+                    repository.getAllStudents(),
+                    repository.getRentalsWithRooms()
+                ) { students, rentalRecords ->
 
-            // Convert existing room models into entities.
-            val initialRooms = rentalList.flatMap {
-                    rental ->
+                    students to rentalRecords
 
-                rental.rooms.map { room ->
-                    room.toEntity(rental.id)
-                }
-            }
+                }.collect { (students, rentalRecords) ->
 
-            // Insert initial data into Room.
-            repository.seedInitialData(
-                students = initialStudents,
-                rentals = initialRentals,
-                rooms = initialRooms
-            )
+                    databaseStudents = students
 
-            // Observe student accounts and rental records.
-            combine(
-                repository.getAllStudents(),
-                repository.getRentalsWithRooms()
-            ) { students, rentalRecords ->
+                    localRentalIds = rentalRecords
+                        .map { it.rental.id }
+                        .toSet()
 
-                students to rentalRecords
-
-            }.collect { (students, rentalRecords) ->
-
-                databaseStudents = students
-
-                // Preserve existing in-memory occupant assignments.
-                val existingRentals = rentals
-
-                rentals = rentalRecords.map { record ->
-
-                    val existingRental =
-                        existingRentals.find {
-                            it.id == record.rental.id
-                        }
-
-                    val mappedRooms = record.rooms
-                        .sortedBy { it.roomId }
-                        .map { roomEntity ->
-
-                            val existingRoom =
-                                existingRental?.rooms?.find {
-                                    it.id == roomEntity.roomId
-                                }
-
-                            val initialRoom =
-                                rentalList.find {
-                                    it.id == record.rental.id
-                                }?.rooms?.find {
-                                    it.id == roomEntity.roomId
-                                }
-
-                            // Occupant assignments remain in memory
-                            // for the current Lab 5 implementation.
-                            roomEntity.toModel(
-                                occupants =
-                                    existingRoom?.occupantUsernames
-                                        ?: initialRoom?.occupantUsernames
-                                        ?: emptyList()
-                            )
-                        }
-
-                    // Convert database records into UI models.
-                    record.rental.toModel(mappedRooms)
+                    databaseReady = true
                 }
 
-                databaseReady = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                databaseReady = false
+
+                android.util.Log.e(
+                    "StayMate",
+                    "Failed to initialize local database",
+                    e
+                )
             }
         }
     }
@@ -584,7 +651,8 @@ class StayMateViewModel(
             !databaseReady ||
             !favoritesReady ||
             userName == "Guest" ||
-            getRental(rentalId) == null
+            getRental(rentalId) == null ||
+            rentalId !in localRentalIds
         ) {
             return
         }
@@ -649,50 +717,86 @@ class StayMateViewModel(
     // Save a new rental and its rooms into Room Database.
     suspend fun addRental(rental: Rental): Boolean {
 
-        if (!databaseReady) return false
+        val profile = currentUserProfile ?: return false
 
-        if (userName == "Guest") return false
-
-        if (!rental.posterName.equals(userName, true)) {
+        if (authRepository.currentUser?.uid != profile.uid) {
             return false
         }
 
         if (
             rental.name.isBlank() ||
+            rental.name.length > 150 ||
             rental.locationRange.isBlank() ||
-            rental.rooms.isEmpty()
+            rental.rooms.size !in 1..10
         ) {
             return false
         }
 
-        // Occupants must join through accepted invitations.
         if (rental.rooms.any {
-                it.capacity < 1 ||
-                        it.occupantUsernames.isNotEmpty()
+                it.capacity !in 1..20 ||
+                        it.occupantUsernames.isNotEmpty() ||
+                        it.name.isBlank() ||
+                        it.name.length > 50
             }) {
+            return false
+        }
+
+        if (rental.rooms.map { it.id }.distinct().size !=
+            rental.rooms.size
+        ) {
             return false
         }
 
         return try {
 
-            // Repository inserts rental and rooms
-            // within a single database transaction.
-            repository.insertRental(
-                rental = rental.toEntity(),
-                rooms = rental.rooms.map { room ->
-                    room.toEntity(rental.id)
-                }
+            val documentId =
+                cloudRentalRepository.generateRentalId()
+
+            val cloudRental = rental.toCloudRental(
+                context = context,
+                documentId = documentId,
+                ownerUid = profile.uid,
+                ownerName = profile.username,
+                demo = false
             )
 
-            true
+            suspendCancellableCoroutine<Boolean> { continuation ->
+
+                cloudRentalRepository.addRental(cloudRental)
+                    .addOnSuccessListener {
+
+                        android.util.Log.d(
+                            "StayMateCloud",
+                            "Rental published: $documentId"
+                        )
+
+                        if (continuation.isActive) {
+                            continuation.resume(true)
+                        }
+                    }
+                    .addOnFailureListener { error ->
+
+                        android.util.Log.e(
+                            "StayMateCloud",
+                            "Failed to publish rental",
+                            error
+                        )
+
+                        if (continuation.isActive) {
+                            continuation.resume(false)
+                        }
+                    }
+            }
 
         } catch (e: kotlinx.coroutines.CancellationException) {
+
             throw e
+
         } catch (e: Exception) {
 
             android.util.Log.e(
-                "StayMate",
-                "Failed to insert rental",
+                "StayMateCloud",
+                "Failed to prepare rental",
                 e
             )
 
@@ -730,11 +834,11 @@ class StayMateViewModel(
 
     private fun canManage(rental: Rental): Boolean {
 
-        return userName != "Guest" &&
-                rental.posterName.equals(
-                    userName,
-                    ignoreCase = true
-                )
+        val uid = currentUserUid ?: return false
+
+        return !rental.isDemo &&
+                rental.ownerUid.isNotBlank() &&
+                rental.ownerUid == uid
     }
 
     // =====================================

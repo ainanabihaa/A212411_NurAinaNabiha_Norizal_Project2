@@ -1,0 +1,154 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // USER PROFILES
+    match /users/{userId} {
+
+      function isOwner() {
+        return request.auth != null
+          && request.auth.uid == userId;
+      }
+
+      allow read: if isOwner();
+
+      allow create: if isOwner()
+        && request.resource.data.keys().hasAll([
+          'uid', 'username', 'email',
+          'tenantPreference', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'username', 'email',
+          'tenantPreference', 'createdAt'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 3
+        && request.resource.data.username.size() <= 30
+        && request.resource.data.tenantPreference in [
+          'Female Only', 'Male Only'
+        ]
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // RENTAL LISTINGS
+    match /rentals/{rentalId} {
+
+      function signedIn() {
+        return request.auth != null;
+      }
+
+      function isRentalOwner() {
+        return signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && resource.data.isDemo == false;
+      }
+
+      function validRoom(room) {
+  return room is map
+    && room.keys().hasAll([
+      'id', 'name', 'capacity',
+      'occupantUids', 'occupiedCount'
+    ])
+    && room.keys().hasOnly([
+      'id', 'name', 'capacity',
+      'occupantUids', 'occupiedCount'
+    ])
+    && room.id is int
+    && room.id > 0
+    && room.name is string
+    && room.name.size() > 0
+    && room.name.size() <= 50
+    && room.capacity is int
+    && room.capacity >= 1
+    && room.capacity <= 20
+    && room.occupantUids == []
+    && room.occupiedCount == 0;
+}
+
+function validNewRooms(rooms) {
+  return rooms is list
+    && rooms.size() >= 1
+    && rooms.size() <= 10
+    && validRoom(rooms[0])
+    && (rooms.size() < 2 || validRoom(rooms[1]))
+    && (rooms.size() < 3 || validRoom(rooms[2]))
+    && (rooms.size() < 4 || validRoom(rooms[3]))
+    && (rooms.size() < 5 || validRoom(rooms[4]))
+    && (rooms.size() < 6 || validRoom(rooms[5]))
+    && (rooms.size() < 7 || validRoom(rooms[6]))
+    && (rooms.size() < 8 || validRoom(rooms[7]))
+    && (rooms.size() < 9 || validRoom(rooms[8]))
+    && (rooms.size() < 10 || validRoom(rooms[9]));
+}
+
+      function validRental() {
+        let d = request.resource.data;
+
+        return d.keys().hasAll([
+          'id', 'ownerUid', 'posterName', 'isDemo',
+          'name', 'locationRange', 'rentalPrice',
+          'imageKey', 'bedrooms', 'bathrooms',
+          'housemates', 'furnishing', 'wifi',
+          'deposit', 'tenantPreference', 'rooms',
+          'address', 'latitude', 'longitude', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'ownerUid', 'posterName', 'isDemo',
+          'name', 'locationRange', 'rentalPrice',
+          'imageKey', 'bedrooms', 'bathrooms',
+          'housemates', 'furnishing', 'wifi',
+          'deposit', 'tenantPreference', 'rooms',
+          'address', 'latitude', 'longitude', 'createdAt'
+        ])
+        && d.id == rentalId
+        && d.ownerUid == request.auth.uid
+        && d.isDemo == false
+        && d.name is string
+        && d.name.size() > 0
+        && d.name.size() <= 150
+        && d.posterName == get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.username
+        && d.rentalPrice is string
+        && d.rooms is list
+        && d.rooms.size() <= 50
+        && (
+          (d.latitude == null && d.longitude == null)
+          ||
+          (d.latitude is number && d.longitude is number
+            && d.latitude >= -90 && d.latitude <= 90
+            && d.longitude >= -180 && d.longitude <= 180)
+        );
+      }
+
+      // Guest users can browse public listings
+      allow read: if true;
+
+      // Registered users can publish their own listings
+      allow create: if signedIn()
+        && validRental()
+        && validNewRooms(request.resource.data.rooms)
+        && request.resource.data.createdAt == request.time;
+
+      // Only owners can edit their listing details
+      allow update: if isRentalOwner()
+        && validRental()
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.rooms == resource.data.rooms;
+
+      // Only owners can delete their listings
+      allow delete: if isRentalOwner();
+    }
+
+    // Deny access to unspecified collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -15,7 +15,8 @@ object AppViewModelProvider {
                 this[APPLICATION_KEY] as StayMateApplication
 
             StayMateViewModel(
-                repository = application.container.stayMateRepository
+                repository = application.container.stayMateRepository,
+                context = application.applicationContext
             )
         }
     }

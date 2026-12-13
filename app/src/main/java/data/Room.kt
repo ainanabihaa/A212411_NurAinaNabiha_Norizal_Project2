@@ -4,10 +4,11 @@ data class Room(
     val id: Int,
     val name: String,
     val capacity: Int,
-    val occupantUsernames: List<String> = emptyList()
+    val occupantUsernames: List<String> = emptyList(),
+    val cloudOccupiedCount: Int? = null
 ) {
     val occupiedCount: Int
-        get() = occupantUsernames.size
+        get() = cloudOccupiedCount ?: occupantUsernames.size
 
     val availableSpots: Int
         get() = (capacity - occupiedCount).coerceAtLeast(0)

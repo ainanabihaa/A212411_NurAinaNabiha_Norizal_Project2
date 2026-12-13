@@ -24,7 +24,10 @@ data class Rental(
     val rooms: List<Room> = emptyList(),
 
     // Tenant preference
-    val tenantPreference: String = "Not Specified"
+    val tenantPreference: String = "Not Specified",
+    val cloudId: String = "",
+    val ownerUid: String = "",
+    val isDemo: Boolean = false
 )
 
 val rentalList = listOf(

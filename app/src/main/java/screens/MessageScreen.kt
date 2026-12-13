@@ -214,13 +214,7 @@ fun MessagesScreen(
             // OWNER RENTAL ENQUIRIES
             // =====================================
 
-            val managedRentals =
-                viewModel.rentals.filter {
-                    it.posterName.equals(
-                        viewModel.userName,
-                        ignoreCase = true
-                    )
-                }
+            val managedRentals = viewModel.managedRentals
 
             if (managedRentals.isNotEmpty()) {
 
