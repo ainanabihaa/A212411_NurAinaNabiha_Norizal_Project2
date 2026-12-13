@@ -31,6 +31,7 @@ import com.example.a212411_nurainanabiha_norizal_Project2.data.Rental
 import com.example.a212411_nurainanabiha_norizal_Project2.data.Room
 import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
 import kotlinx.coroutines.launch
+import com.example.a212411_nurainanabiha_norizal_Project2.R
 
 // =====================================
 // ADD LISTING SCREEN
