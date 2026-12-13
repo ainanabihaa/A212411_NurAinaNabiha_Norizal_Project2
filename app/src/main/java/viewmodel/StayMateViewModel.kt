@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.AuthRepository
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.UserProfileRepository
 
 
 // Rental enquiry visible to the house representative
@@ -40,11 +42,42 @@ class StayMateViewModel(
         private set
 
     // =====================================
-    // CURRENT USER
+    // CURRENT USER & AUTHENTICATION
     // =====================================
+
+    private val authRepository = AuthRepository()
+
+    private val userProfileRepository = UserProfileRepository()
 
     var userName by mutableStateOf("Guest")
         private set
+
+    var currentUserProfile by mutableStateOf<UserProfile?>(null)
+        private set
+
+    var isAuthLoading by mutableStateOf(false)
+        private set
+
+    var authError by mutableStateOf("")
+        private set
+
+    val currentUserUid: String?
+        get() = currentUserProfile?.uid
+
+    val isLoggedIn: Boolean
+        get() = currentUserProfile != null
+
+    fun clearAuthError() {
+        authError = ""
+    }
+
+    // Temporary case-safe account key for existing Room operations.
+    private fun localAccountKey(uid: String): String {
+        return "firebase_" + uid.toByteArray(Charsets.UTF_8)
+            .joinToString("") { byte ->
+                "%02x".format(byte.toInt() and 0xff)
+            }
+    }
 
     // =====================================
     // WISHLIST
@@ -182,6 +215,7 @@ class StayMateViewModel(
     init {
         initializeDatabase()
         observeFavorites()
+        restoreSession()
     }
 
     // =====================================
@@ -298,30 +332,226 @@ class StayMateViewModel(
     }
 
     // =====================================
-    // LOGIN
-    // =====================================
+// FIREBASE AUTHENTICATION
+// =====================================
 
     fun login(
-        username: String,
+        email: String,
         password: String
-    ): Boolean {
+    ) {
+        if (isAuthLoading) return
 
-        val matchedUsername = demoUsernames.firstOrNull {
-            it.equals(username.trim(), ignoreCase = true)
-        } ?: return false
+        authError = ""
 
-        // Simulated authentication for the prototype.
-        val validPassword =
-            if (matchedUsername.equals("Aina", true)) {
-                password == "aina123"
-            } else {
-                password == "demo123"
+        if (email.isBlank() || password.isBlank()) {
+            authError = "Please enter your email and password."
+            return
+        }
+
+        isAuthLoading = true
+
+        authRepository.login(email, password)
+            .addOnSuccessListener { result ->
+
+                val uid = result.user?.uid
+
+                if (uid == null) {
+                    failAuthentication("Unable to retrieve account.")
+                } else {
+                    loadUserProfile(uid)
+                }
+            }
+            .addOnFailureListener {
+                failAuthentication(
+                    "Unable to log in. Check your credentials and connection."
+                )
+            }
+    }
+
+// =====================================
+// REGISTER
+// =====================================
+
+    fun register(
+        username: String,
+        email: String,
+        password: String,
+        confirmPassword: String,
+        tenantPreference: String
+    ) {
+        if (isAuthLoading) return
+
+        authError = ""
+
+        val cleanUsername = username.trim()
+
+        when {
+            cleanUsername.length !in 3..30 -> {
+                authError = "Username must contain 3 to 30 characters."
+                return
             }
 
-        if (!validPassword) return false
+            cleanUsername.equals("Guest", ignoreCase = true) -> {
+                authError = "Please choose another username."
+                return
+            }
 
-        userName = matchedUsername
-        return true
+            email.isBlank() -> {
+                authError = "Please enter your email."
+                return
+            }
+
+            password.length < 8 -> {
+                authError = "Password must contain at least 8 characters."
+                return
+            }
+
+            password != confirmPassword -> {
+                authError = "Passwords do not match."
+                return
+            }
+
+            tenantPreference !in listOf("Female Only", "Male Only") -> {
+                authError = "Please select your tenant preference."
+                return
+            }
+        }
+
+        isAuthLoading = true
+
+        authRepository.register(email, password)
+            .addOnSuccessListener { result ->
+
+                val firebaseUser = result.user
+
+                if (firebaseUser == null) {
+                    failAuthentication("Unable to create account.")
+                    return@addOnSuccessListener
+                }
+
+                val profile = UserProfile(
+                    uid = firebaseUser.uid,
+                    username = cleanUsername,
+                    email = firebaseUser.email ?: email.trim(),
+                    tenantPreference = tenantPreference
+                )
+
+                userProfileRepository.createProfile(profile)
+                    .addOnSuccessListener {
+                        loadUserProfile(firebaseUser.uid)
+                    }
+                    .addOnFailureListener {
+                        failAuthentication(
+                            "Account created, but profile setup failed. " +
+                                    "Please contact support."
+                        )
+                    }
+            }
+            .addOnFailureListener {
+                failAuthentication(
+                    "Registration failed. Check your email, " +
+                            "password and internet connection."
+                )
+            }
+    }
+
+// =====================================
+// LOAD FIRESTORE USER PROFILE
+// =====================================
+
+    private fun loadUserProfile(uid: String) {
+
+        userProfileRepository.getProfile(uid)
+            .addOnSuccessListener { document ->
+
+                val profile = document.toObject(UserProfile::class.java)
+
+                if (profile == null || profile.uid != uid) {
+                    failAuthentication("Account profile not found.")
+                    return@addOnSuccessListener
+                }
+
+                if (authRepository.currentUser?.uid != uid) {
+                    failAuthentication("Authentication session changed.")
+                    return@addOnSuccessListener
+                }
+
+                activateUserProfile(profile)
+            }
+            .addOnFailureListener {
+                failAuthentication("Unable to load your account profile.")
+            }
+    }
+
+// =====================================
+// ACTIVATE USER PROFILE
+// =====================================
+
+    private fun activateUserProfile(profile: UserProfile) {
+
+        viewModelScope.launch {
+
+            try {
+                val accountKey = localAccountKey(profile.uid)
+
+                // Create a local student record for Room foreign keys.
+                repository.seedInitialData(
+                    students = listOf(
+                        StudentEntity(
+                            username = accountKey,
+                            tenantPreference = profile.tenantPreference
+                        )
+                    ),
+                    rentals = emptyList(),
+                    rooms = emptyList()
+                )
+
+                if (authRepository.currentUser?.uid != profile.uid) {
+                    return@launch
+                }
+
+                currentUserProfile = profile
+                userName = accountKey
+
+                authError = ""
+                isAuthLoading = false
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failAuthentication(
+                    "Unable to prepare your local account."
+                )
+            }
+        }
+    }
+
+    // =====================================
+    // RESTORE LOGIN SESSION
+    // =====================================
+
+    private fun restoreSession() {
+
+        val firebaseUser = authRepository.currentUser ?: return
+
+        isAuthLoading = true
+
+        loadUserProfile(firebaseUser.uid)
+    }
+
+    // =====================================
+    // AUTHENTICATION FAILURE
+    // =====================================
+
+    private fun failAuthentication(message: String) {
+
+        authRepository.logout()
+
+        currentUserProfile = null
+        userName = "Guest"
+
+        isAuthLoading = false
+        authError = message
     }
 
     // =====================================
@@ -329,12 +559,19 @@ class StayMateViewModel(
     // =====================================
 
     fun logout() {
+
+        authRepository.logout()
+
+        currentUserProfile = null
         userName = "Guest"
+
+        authError = ""
+        isAuthLoading = false
     }
 
     // =====================================
-    // WISHLIST
-    // =====================================
+// WISHLIST
+// =====================================
 
     fun isFavorite(rentalId: Int): Boolean {
         return rentalId in favoriteRentalIds
@@ -343,7 +580,6 @@ class StayMateViewModel(
     // Insert or remove a favorite using Room Database.
     fun toggleFavorite(rentalId: Int) {
 
-        // Only logged-in users can modify their wishlist.
         if (
             !databaseReady ||
             !favoritesReady ||
@@ -361,14 +597,12 @@ class StayMateViewModel(
 
                 try {
 
-                    // Retrieve the latest saved favorites.
                     val current = repository
                         .getFavoriteRentalIds(account)
                         .first()
 
                     if (rentalId in current) {
 
-                        // Remove existing favorite from Room.
                         repository.deleteFavorite(
                             username = account,
                             rentalId = rentalId
@@ -376,7 +610,6 @@ class StayMateViewModel(
 
                     } else {
 
-                        // Insert a new favorite into Room.
                         repository.insertFavorite(
                             FavoriteEntity(
                                 username = account,

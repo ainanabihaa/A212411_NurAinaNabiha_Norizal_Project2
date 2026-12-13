@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
@@ -24,30 +25,25 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.LocalTextStyle
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateSemiBold
-import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText13
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold14
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold16
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold19
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold20
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold30
 
-// =====================================
-// PROFILE SCREEN
-// =====================================
+import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.*
+import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
 
 @Composable
 fun ProfileScreen(
     viewModel: StayMateViewModel,
     onMyRentalClick: (() -> Unit)? = null
 ) {
+
+    var isRegistering by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     var username by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    var email by rememberSaveable {
         mutableStateOf("")
     }
 
@@ -55,57 +51,29 @@ fun ProfileScreen(
         mutableStateOf("")
     }
 
-    var passwordVisible by remember {
-        mutableStateOf(false)
-    }
-
-    var loginError by remember {
+    var confirmPassword by remember {
         mutableStateOf("")
     }
 
-    var loginAttempted by remember {
-        mutableStateOf(false)
+    var tenantPreference by rememberSaveable {
+        mutableStateOf("")
     }
 
     var showLogoutConfirmation by remember {
         mutableStateOf(false)
     }
 
-    // =====================================
-    // LOGIN ACTION
-    // =====================================
+    val profile = viewModel.currentUserProfile
+    val loading = viewModel.isAuthLoading
 
-    val attemptLogin: () -> Unit = {
-        loginAttempted = true
-
-        when {
-            username.isBlank() && password.isBlank() -> {
-                loginError = "Please enter your username and password."
-            }
-
-            username.isBlank() -> {
-                loginError = "Please enter your username."
-            }
-
-            password.isBlank() -> {
-                loginError = "Please enter your password."
-            }
-
-            viewModel.login(
-                username.trim(),
-                password
-            ) -> {
-                username = ""
-                password = ""
-                loginError = ""
-                loginAttempted = false
-                passwordVisible = false
-            }
-
-            else -> {
-                loginError =
-                    "Invalid username or password. Please try again."
-            }
+    // Clear sensitive input after successful authentication.
+    LaunchedEffect(profile?.uid) {
+        if (profile != null) {
+            password = ""
+            confirmPassword = ""
+            username = ""
+            email = ""
+            isRegistering = false
         }
     }
 
@@ -118,40 +86,35 @@ fun ProfileScreen(
             onDismissRequest = {
                 showLogoutConfirmation = false
             },
-
             title = {
                 Text("Logout from StayMate?")
             },
-
             text = {
                 Text(
-                    "Are you sure you want to log out " +
-                            "of your account?"
+                    "Are you sure you want to log out of your account?"
                 )
             },
-
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.logout()
 
                         username = ""
+                        email = ""
                         password = ""
-                        loginError = ""
-                        loginAttempted = false
-                        passwordVisible = false
+                        confirmPassword = ""
+                        tenantPreference = ""
+                        isRegistering = false
 
                         showLogoutConfirmation = false
                     }
                 ) {
                     Text(
                         text = "Logout",
-                        color = MaterialTheme.colorScheme.error,
-                        style = LocalTextStyle.current.stayMateSemiBold()
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             },
-
             dismissButton = {
                 TextButton(
                     onClick = {
@@ -165,7 +128,7 @@ fun ProfileScreen(
     }
 
     // =====================================
-    // MAIN SCREEN LAYOUT
+    // MAIN SCREEN
     // =====================================
 
     Column(
@@ -173,13 +136,8 @@ fun ProfileScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-
-        // =====================================
-        // PAGE HEADER
-        // =====================================
 
         Text(
             text = "My Profile",
@@ -193,21 +151,20 @@ fun ProfileScreen(
             color = MaterialTheme.colorScheme.secondary
         )
 
-        Spacer(
-            modifier = Modifier.height(4.dp)
-        )
+        Spacer(Modifier.height(4.dp))
 
-        // =====================================
-        // GUEST LOGIN VIEW
-        // =====================================
+        if (profile == null) {
 
-        if (viewModel.userName == "Guest") {
+            // =====================================
+            // LOGIN & REGISTRATION CARD
+            // =====================================
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    containerColor =
+                        MaterialTheme.colorScheme.secondaryContainer
                 )
             ) {
 
@@ -215,19 +172,15 @@ fun ProfileScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(18.dp),
-
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
 
-                    // =====================================
-                    // GUEST ICON
-                    // =====================================
-
                     Surface(
                         modifier = Modifier.size(72.dp),
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color =
+                            MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Box(
                             contentAlignment = Alignment.Center
@@ -235,218 +188,240 @@ fun ProfileScreen(
                             Icon(
                                 imageVector = Icons.Default.Person,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint =
+                                    MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(38.dp)
                             )
                         }
                     }
 
-                    // =====================================
-                    // WELCOME MESSAGE
-                    // =====================================
-
                     Text(
-                        text = "Welcome to StayMate",
+                        text = if (isRegistering) {
+                            "Create Your Account"
+                        } else {
+                            "Welcome to StayMate"
+                        },
                         style = StayMateBold19,
-                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
 
                     Text(
-                        text = "Log in to manage your rentals " +
-                                "and save your favorite listings.",
+                        text = if (isRegistering) {
+                            "Join StayMate and find your next home."
+                        } else {
+                            "Log in to manage your rentals and " +
+                                    "save your favorite listings."
+                        },
                         style = StayMateText15,
                         color = MaterialTheme.colorScheme.secondary,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(
-                        modifier = Modifier.height(4.dp)
-                    )
+                    // USERNAME
 
-                    // =====================================
-                    // USERNAME FIELD
-                    // =====================================
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-
-                        Text(
-                            text = "Username",
-                            style = StayMateSemiBold14,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    if (isRegistering) {
 
                         OutlinedTextField(
                             value = username,
-
                             onValueChange = {
                                 username = it
-                                loginError = ""
+                                viewModel.clearAuthError()
                             },
-
-                            placeholder = {
-                                Text("Enter your username")
-                            },
-
+                            label = { Text("Username") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary
+                                    Icons.Default.Person,
+                                    contentDescription = null
                                 )
                             },
-
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-
-                            isError = loginAttempted &&
-                                    username.isBlank(),
-
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor =
-                                    MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor =
-                                    MaterialTheme.colorScheme.outline
-                            )
+                            enabled = !loading,
+                            shape = RoundedCornerShape(10.dp)
                         )
                     }
 
-                    // =====================================
-                    // PASSWORD FIELD
-                    // =====================================
+                    // EMAIL
 
-                    Column(
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = {
+                            email = it
+                            viewModel.clearAuthError()
+                        },
+                        label = { Text("Email") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Email,
+                                contentDescription = null
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email
+                        ),
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                        singleLine = true,
+                        enabled = !loading,
+                        shape = RoundedCornerShape(10.dp)
+                    )
 
-                        Text(
-                            text = "Password",
-                            style = StayMateSemiBold14,
-                            color = MaterialTheme.colorScheme.onSurface
+                    // PASSWORD
+
+                    StayMatePasswordField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            viewModel.clearAuthError()
+                        },
+                        label = "Password",
+                        enabled = !loading
+                    )
+
+                    if (isRegistering) {
+
+                        // CONFIRM PASSWORD
+
+                        StayMatePasswordField(
+                            value = confirmPassword,
+                            onValueChange = {
+                                confirmPassword = it
+                                viewModel.clearAuthError()
+                            },
+                            label = "Confirm Password",
+                            enabled = !loading
                         )
 
-                        OutlinedTextField(
-                            value = password,
+                        // TENANT PREFERENCE
 
-                            onValueChange = {
-                                password = it
-                                loginError = ""
-                            },
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
 
-                            placeholder = {
-                                Text("Enter your password")
-                            },
+                            Text(
+                                text = "Tenant Preference",
+                                style = StayMateSemiBold14
+                            )
 
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary
-                                )
-                            },
+                            listOf(
+                                "Female Only",
+                                "Male Only"
+                            ).forEach { option ->
 
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = {
-                                        passwordVisible = !passwordVisible
-                                    }
+                                Row(
+                                    verticalAlignment =
+                                        Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = if (passwordVisible) {
-                                            Icons.Default.VisibilityOff
-                                        } else {
-                                            Icons.Default.Visibility
+
+                                    RadioButton(
+                                        selected =
+                                            tenantPreference == option,
+                                        onClick = {
+                                            tenantPreference = option
+                                            viewModel.clearAuthError()
                                         },
+                                        enabled = !loading
+                                    )
 
-                                        contentDescription =
-                                            if (passwordVisible) {
-                                                "Hide password"
-                                            } else {
-                                                "Show password"
-                                            },
-
-                                        tint = MaterialTheme.colorScheme.secondary
+                                    Text(
+                                        text = option,
+                                        style = StayMateText15
                                     )
                                 }
-                            },
-
-                            visualTransformation =
-                                if (passwordVisible) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
-                                },
-
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password
-                            ),
-
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-
-                            isError = loginAttempted &&
-                                    password.isBlank(),
-
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor =
-                                    MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor =
-                                    MaterialTheme.colorScheme.outline
-                            )
-                        )
+                            }
+                        }
                     }
 
-                    // =====================================
-                    // LOGIN ERROR MESSAGE
-                    // =====================================
+                    // ERROR MESSAGE
 
-                    if (loginError.isNotBlank()) {
+                    if (viewModel.authError.isNotBlank()) {
+
                         Text(
-                            text = loginError,
+                            text = viewModel.authError,
                             style = StayMateText13,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
 
-                    // =====================================
-                    // LOGIN BUTTON
-                    // =====================================
+                    // LOGIN / REGISTER BUTTON
 
                     Button(
-                        onClick = attemptLogin,
+                        onClick = {
+
+                            if (isRegistering) {
+                                viewModel.register(
+                                    username = username,
+                                    email = email,
+                                    password = password,
+                                    confirmPassword = confirmPassword,
+                                    tenantPreference = tenantPreference
+                                )
+                            } else {
+                                viewModel.login(
+                                    email = email,
+                                    password = password
+                                )
+                            }
+                        },
+                        enabled = !loading,
                         modifier = Modifier.fillMaxWidth(),
-
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        ),
-
                         contentPadding = PaddingValues(
                             vertical = 13.dp
                         )
                     ) {
+
+                        if (loading) {
+
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+
+                            Spacer(Modifier.width(10.dp))
+
+                            Text("Please wait...")
+
+                        } else {
+
+                            Text(
+                                text = if (isRegistering) {
+                                    "Register"
+                                } else {
+                                    "Login"
+                                },
+                                style = StayMateSemiBold15
+                            )
+                        }
+                    }
+
+                    // SWITCH LOGIN / REGISTER
+
+                    TextButton(
+                        onClick = {
+                            isRegistering = !isRegistering
+
+                            password = ""
+                            confirmPassword = ""
+
+                            viewModel.clearAuthError()
+                        },
+                        enabled = !loading
+                    ) {
+
                         Text(
-                            text = "Login",
-                            style = StayMateSemiBold15
+                            text = if (isRegistering) {
+                                "Already have an account? Login"
+                            } else {
+                                "Don't have an account? Register"
+                            },
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
             }
 
-            // =====================================
-            // DEMO ACCOUNT NOTICE
-            // =====================================
-
             Text(
-                text = "Demo accounts only. " +
-                        "This prototype does not use " +
-                        "real account authentication.",
+                text = "Your account is protected by Firebase Authentication.",
                 style = StayMateText12,
                 color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
@@ -456,13 +431,10 @@ fun ProfileScreen(
         } else {
 
             // =====================================
-            // LOGGED IN PROFILE VIEW
+            // AUTHENTICATED PROFILE
             // =====================================
 
-            val currentUsername = viewModel.userName
-
-            val initial = currentUsername
-                .trim()
+            val initial = profile.username
                 .firstOrNull()
                 ?.uppercaseChar()
                 ?.toString()
@@ -471,9 +443,9 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor =
+                        MaterialTheme.colorScheme.primaryContainer
                 )
             ) {
 
@@ -481,18 +453,14 @@ fun ProfileScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(20.dp),
-
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
 
-                    // =====================================
-                    // USER AVATAR INITIAL
-                    // =====================================
-
                     Surface(
                         modifier = Modifier.size(76.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        color =
+                            MaterialTheme.colorScheme.surfaceContainerLowest,
                         shape = CircleShape
                     ) {
                         Box(
@@ -501,34 +469,28 @@ fun ProfileScreen(
                             Text(
                                 text = initial,
                                 style = StayMateBold30,
-                                color = MaterialTheme.colorScheme.primary
+                                color =
+                                    MaterialTheme.colorScheme.primary
                             )
                         }
                     }
 
-                    // =====================================
-                    // USERNAME
-                    // =====================================
-
                     Text(
-                        text = currentUsername,
+                        text = profile.username,
                         style = StayMateBold20,
-                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
 
-                    // =====================================
-                    // LOGGED IN STATUS
-                    // =====================================
-
                     Surface(
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        color =
+                            MaterialTheme.colorScheme.tertiaryContainer,
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
                             text = "✓ Logged In",
                             style = StayMateSemiBold12,
-                            color = MaterialTheme.colorScheme.tertiary,
+                            color =
+                                MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.padding(
                                 horizontal = 12.dp,
                                 vertical = 7.dp
@@ -537,73 +499,51 @@ fun ProfileScreen(
                     }
 
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color =
+                            MaterialTheme.colorScheme.outlineVariant
                     )
 
-                    // =====================================
-                    // ACCOUNT INFORMATION
-                    // =====================================
+                    ProfileInformation(
+                        label = "Username",
+                        value = profile.username
+                    )
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    ProfileInformation(
+                        label = "Email",
+                        value = profile.email
+                    )
 
-                        Text(
-                            text = "Username",
-                            style = StayMateText12,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-
-                        Text(
-                            text = currentUsername,
-                            style = StayMateSemiBold16,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    ProfileInformation(
+                        label = "Tenant Preference",
+                        value = profile.tenantPreference
+                    )
                 }
             }
-
-            // =====================================
-            // OPTIONAL MY RENTAL SHORTCUT
-            // =====================================
 
             if (onMyRentalClick != null) {
+
                 Button(
                     onClick = onMyRentalClick,
-                    modifier = Modifier.fillMaxWidth(),
-
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Open My Rental & Invitations",
-                        style = LocalTextStyle.current.stayMateSemiBold()
-                    )
+                    Text("Open My Rental & Invitations")
                 }
             }
 
-            // =====================================
             // LOGOUT BUTTON
-            // =====================================
 
             OutlinedButton(
                 onClick = {
                     showLogoutConfirmation = true
                 },
-
                 modifier = Modifier.fillMaxWidth(),
-
                 border = BorderStroke(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.error
                 ),
-
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error
                 ),
-
                 contentPadding = PaddingValues(
                     vertical = 12.dp
                 )
@@ -615,9 +555,7 @@ fun ProfileScreen(
                     modifier = Modifier.size(18.dp)
                 )
 
-                Spacer(
-                    modifier = Modifier.width(8.dp)
-                )
+                Spacer(Modifier.width(8.dp))
 
                 Text(
                     text = "Logout",
@@ -625,19 +563,103 @@ fun ProfileScreen(
                 )
             }
 
-            // =====================================
-            // ACCOUNT NOTICE
-            // =====================================
-
             Text(
-                text = "You are using a StayMate demo account. " +
-                        "Your rental activities are stored " +
-                        "locally for this app session.",
+                text = "Your profile is connected to your StayMate account.",
                 style = StayMateText12,
                 color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+// =====================================
+// REUSABLE PASSWORD FIELD
+// =====================================
+
+@Composable
+private fun StayMatePasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    enabled: Boolean
+) {
+
+    var passwordVisible by remember {
+        mutableStateOf(false)
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        leadingIcon = {
+            Icon(
+                Icons.Default.Lock,
+                contentDescription = null
+            )
+        },
+        trailingIcon = {
+            IconButton(
+                onClick = {
+                    passwordVisible = !passwordVisible
+                }
+            ) {
+                Icon(
+                    imageVector = if (passwordVisible) {
+                        Icons.Default.VisibilityOff
+                    } else {
+                        Icons.Default.Visibility
+                    },
+                    contentDescription = if (passwordVisible) {
+                        "Hide password"
+                    } else {
+                        "Show password"
+                    }
+                )
+            }
+        },
+        visualTransformation = if (passwordVisible) {
+            VisualTransformation.None
+        } else {
+            PasswordVisualTransformation()
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password
+        ),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp)
+    )
+}
+
+// =====================================
+// REUSABLE PROFILE INFORMATION
+// =====================================
+
+@Composable
+private fun ProfileInformation(
+    label: String,
+    value: String
+) {
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+
+        Text(
+            text = label,
+            style = StayMateText12,
+            color = MaterialTheme.colorScheme.secondary
+        )
+
+        Text(
+            text = value,
+            style = StayMateSemiBold16,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }

@@ -124,7 +124,7 @@ fun HomeScreen(
             )
 
             Text(
-                text = viewModel.userName,
+                text = viewModel.currentUserProfile?.username ?: "Guest",
                 style = MaterialTheme.typography.displayMedium.stayMateUsernameStyle(),
                 color = if (viewModel.userName != "Guest") {
                     MaterialTheme.colorScheme.primary
