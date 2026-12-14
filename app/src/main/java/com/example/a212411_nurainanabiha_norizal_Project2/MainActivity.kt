@@ -50,6 +50,7 @@ import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateExtra
 import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateSemiBold
 import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateWelcomeSpacing
 import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateUsernameStyle
+import com.example.a212411_nurainanabiha_norizal_Project2.screens.LocationControls
 
 
 // =====================================
@@ -85,7 +86,8 @@ fun HomeScreen(
     viewModel: StayMateViewModel,
     onLoginClick: () -> Unit = {},
     onRentalClick: (Int) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onNearbyRentalsClick: () -> Unit = {}
 ) {
 
     // Search state
@@ -141,6 +143,34 @@ fun HomeScreen(
                 searchQuery = it
             }
         )
+
+        // GPS LOCATION CONTROLS
+        LocationControls(
+            viewModel = viewModel,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        )
+
+        Button(
+            onClick = onNearbyRentalsClick,
+
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+
+        ) {
+
+            Icon(
+                imageVector = Icons.Default.LocationOn,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text("Nearby Rentals")
+        }
 
         Text(
             text = "Explore Places to Stay",
@@ -352,6 +382,15 @@ fun RentalInfo(
                 color = MaterialTheme.colorScheme.error.copy(alpha = 0.87f),
                 style = MaterialTheme.typography.bodyMedium
             )
+
+            viewModel.getDistanceFromUserText(rental)?.let { distance ->
+
+                Text(
+                    text = "📍 $distance",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             Text(
                 text = "💰 ${rental.rentalPrice}",

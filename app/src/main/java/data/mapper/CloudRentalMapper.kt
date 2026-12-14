@@ -6,6 +6,8 @@ import com.example.a212411_nurainanabiha_norizal_Project2.data.CloudRoom
 import com.example.a212411_nurainanabiha_norizal_Project2.data.Rental
 import com.example.a212411_nurainanabiha_norizal_Project2.data.Room
 import com.example.a212411_nurainanabiha_norizal_Project2.R
+import com.example.a212411_nurainanabiha_norizal_Project2.data.DistanceUtils
+import com.example.a212411_nurainanabiha_norizal_Project2.data.CampusLocation
 
 fun Rental.toCloudRental(
     context: Context,
@@ -28,6 +30,9 @@ fun Rental.toCloudRental(
         bathrooms = bathrooms,
         housemates = housemates,
         furnishing = furnishing,
+        address = address,
+        latitude = latitude,
+        longitude = longitude,
         wifi = wifi,
         deposit = deposit,
         tenantPreference = tenantPreference,
@@ -55,10 +60,53 @@ fun CloudRental.toModel(
         context.packageName
     )
 
+    // Calculate distance from the nearest UKM campus
+    val rentalLatitude = latitude
+    val rentalLongitude = longitude
+
+    val calculatedLocationRange =
+        if (
+            rentalLatitude != null &&
+            rentalLongitude != null &&
+            DistanceUtils.isValidLocation(
+                rentalLatitude,
+                rentalLongitude
+            )
+        ) {
+
+            val nearestCampus = CampusLocation.campuses
+                .map { campus ->
+
+                    val distance = DistanceUtils.distanceKm(
+                        fromLatitude = campus.latitude,
+                        fromLongitude = campus.longitude,
+                        toLatitude = rentalLatitude,
+                        toLongitude = rentalLongitude
+                    )
+
+                    campus to distance
+                }
+                .minByOrNull { it.second }
+
+            if (nearestCampus != null) {
+
+                val campus = nearestCampus.first
+                val distance = nearestCampus.second
+
+                "${DistanceUtils.formatDistance(distance)} from ${campus.name}"
+
+            } else {
+                locationRange
+            }
+
+        } else {
+            locationRange
+        }
+
     return Rental(
         id = localId,
         name = name,
-        locationRange = locationRange,
+        locationRange = calculatedLocationRange,
         rentalPrice = rentalPrice,
         posterName = posterName,
 
@@ -88,6 +136,9 @@ fun CloudRental.toModel(
         tenantPreference = tenantPreference,
         cloudId = id,
         ownerUid = ownerUid,
-        isDemo = isDemo
+        isDemo = isDemo,
+        address = address,
+        latitude = latitude,
+        longitude = longitude
     )
 }

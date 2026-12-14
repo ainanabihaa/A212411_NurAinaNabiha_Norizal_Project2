@@ -32,6 +32,15 @@ import com.example.a212411_nurainanabiha_norizal_Project2.data.Room
 import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
 import kotlinx.coroutines.launch
 import com.example.a212411_nurainanabiha_norizal_Project2.R
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.example.a212411_nurainanabiha_norizal_Project2.data.LocationPoint
+import com.example.a212411_nurainanabiha_norizal_Project2.data.DistanceUtils
+import com.example.a212411_nurainanabiha_norizal_Project2.data.CampusLocation
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.LocationRepository
+import kotlinx.coroutines.CancellationException
 
 // =====================================
 // ADD LISTING SCREEN
@@ -58,6 +67,36 @@ fun AddListingScreen(
     }
 
     var location by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    // PROPERTY LOCATION STATE
+
+    var locationMode by rememberSaveable {
+        mutableStateOf("manual")
+    }
+
+    var selectedLatitude by rememberSaveable {
+        mutableStateOf<Double?>(null)
+    }
+
+    var selectedLongitude by rememberSaveable {
+        mutableStateOf<Double?>(null)
+    }
+
+    var pendingPropertyLocation by remember {
+        mutableStateOf<LocationPoint?>(null)
+    }
+
+    var showLocationConfirmation by remember {
+        mutableStateOf(false)
+    }
+
+    var isPropertyLocationLoading by remember {
+        mutableStateOf(false)
+    }
+
+    var propertyLocationError by remember {
         mutableStateOf("")
     }
 
@@ -104,6 +143,84 @@ fun AddListingScreen(
     }
 
     // =====================================
+// PROPERTY GPS RETRIEVAL
+// =====================================
+
+    val context = LocalContext.current
+
+    val propertyLocationRepository = remember(context) {
+        LocationRepository(context.applicationContext)
+    }
+
+    fun detectPropertyLocation() {
+
+        if (isPropertyLocationLoading) return
+
+        propertyLocationError = ""
+        pendingPropertyLocation = null
+
+        selectedLatitude = null
+        selectedLongitude = null
+
+        isPropertyLocationLoading = true
+
+        coroutineScope.launch {
+
+            try {
+
+                val detectedLocation =
+                    propertyLocationRepository.getCurrentLocation()
+
+                if (
+                    detectedLocation != null &&
+                    DistanceUtils.isValidLocation(
+                        detectedLocation.latitude,
+                        detectedLocation.longitude
+                    )
+                ) {
+
+                    pendingPropertyLocation = detectedLocation
+                    showLocationConfirmation = true
+
+                } else {
+
+                    propertyLocationError =
+                        "Unable to detect property location. Please try again."
+                }
+
+            } catch (e: CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                propertyLocationError =
+                    "Unable to retrieve GPS location. Please try again."
+
+            } finally {
+
+                isPropertyLocationLoading = false
+            }
+        }
+    }
+
+    val propertyPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestMultiplePermissions()
+        ) {
+
+            if (propertyLocationRepository.hasFineLocationPermission()) {
+
+                detectPropertyLocation()
+
+            } else {
+
+                propertyLocationError =
+                    "Precise location permission is required to detect the property."
+            }
+        }
+
+    // =====================================
     // VALIDATION
     // =====================================
 
@@ -112,7 +229,18 @@ fun AddListingScreen(
     val bathroomCount = bathrooms.toIntOrNull()
 
     val invalidName = name.isBlank()
-    val invalidLocation = location.isBlank()
+    val hasConfirmedPropertyLocation =
+        DistanceUtils.isValidLocation(
+            selectedLatitude,
+            selectedLongitude
+        )
+
+    val invalidLocation =
+        location.isBlank() ||
+                (
+                        locationMode == "gps" &&
+                                !hasConfirmedPropertyLocation
+                        )
 
     val invalidPrice =
         monthlyPrice == null || monthlyPrice <= 0
@@ -132,12 +260,118 @@ fun AddListingScreen(
                 capacities.isNotEmpty() &&
                 capacities.all { it in 1..6 }
 
+
+    // =====================================
+// PROPERTY LOCATION CONFIRMATION
+// =====================================
+
+    if (showLocationConfirmation) {
+
+        pendingPropertyLocation?.let { detectedLocation ->
+
+            AlertDialog(
+
+                onDismissRequest = {
+                    showLocationConfirmation = false
+                    pendingPropertyLocation = null
+                },
+
+                title = {
+                    Text("Confirm Property Location")
+                },
+
+                text = {
+
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
+
+                        Text(
+                            "Are you currently at the rental property?"
+                        )
+
+                        Text(
+                            text = location,
+                            style = StayMateSemiBold14
+                        )
+
+                        Text(
+                            text = "Latitude: ${detectedLocation.latitude}",
+                            style = StayMateText12
+                        )
+
+                        Text(
+                            text = "Longitude: ${detectedLocation.longitude}",
+                            style = StayMateText12
+                        )
+
+                        detectedLocation.accuracyMeters?.let { accuracy ->
+
+                            Text(
+                                text = "Estimated accuracy: ${accuracy.toInt()} metres",
+                                style = StayMateText12
+                            )
+                        }
+
+                        Text(
+                            text = "Only confirm if this GPS location belongs to the rental property.",
+                            style = StayMateText13
+                        )
+                    }
+                },
+
+                confirmButton = {
+
+                    TextButton(
+
+                        onClick = {
+
+                            selectedLatitude =
+                                detectedLocation.latitude
+
+                            selectedLongitude =
+                                detectedLocation.longitude
+
+                            showLocationConfirmation = false
+                            pendingPropertyLocation = null
+
+                            propertyLocationError = ""
+                            publishError = ""
+                        }
+
+                    ) {
+
+                        Text("Confirm Location")
+                    }
+                },
+
+                dismissButton = {
+
+                    TextButton(
+
+                        onClick = {
+                            showLocationConfirmation = false
+                            pendingPropertyLocation = null
+                        }
+
+                    ) {
+
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+    }
+
     // =====================================
     // DETECT UNSAVED CHANGES
     // =====================================
 
     val hasUnsavedChanges =
-        name.isNotBlank() ||
+        selectedLatitude != null ||
+                selectedLongitude != null ||
+                name.isNotBlank() ||
                 location.isNotBlank() ||
                 price.isNotBlank() ||
                 deposit.isNotBlank() ||
@@ -288,29 +522,289 @@ fun AddListingScreen(
             } else null
         )
 
+        // =====================================
+// PROPERTY LOCATION
+// =====================================
+
+        Text(
+            text = "Property Location",
+            style = StayMateSemiBold15
+        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+
+            CompactRadioOption(
+                label = "Enter address manually",
+                selected = locationMode == "manual",
+                onClick = {
+
+                    if (!isPropertyLocationLoading && !isPublishing) {
+
+                        locationMode = "manual"
+
+                        selectedLatitude = null
+                        selectedLongitude = null
+                        pendingPropertyLocation = null
+
+                        propertyLocationError = ""
+                        publishError = ""
+                    }
+                }
+            )
+
+            CompactRadioOption(
+                label = "Use current GPS location",
+                selected = locationMode == "gps",
+                onClick = {
+
+                    if (!isPropertyLocationLoading && !isPublishing) {
+
+                        locationMode = "gps"
+                        propertyLocationError = ""
+                        publishError = ""
+                    }
+                }
+            )
+        }
+
         OutlinedTextField(
             value = location,
+
             onValueChange = {
                 location = it
+
+                selectedLatitude = null
+                selectedLongitude = null
+
+                propertyLocationError = ""
                 publishError = ""
             },
+
             label = {
-                Text("Location")
+                Text("Property Address")
             },
+
             placeholder = {
-                Text("e.g. 1.2km from UKM Bangi")
+                Text("Enter full property address")
             },
+
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            isError = attemptedSubmit && invalidLocation,
+
+            minLines = 2,
+            maxLines = 4,
+
+            enabled = !isPropertyLocationLoading &&
+                    !isPublishing,
+
+            isError = attemptedSubmit &&
+                    location.isBlank(),
+
             supportingText = if (
-                attemptedSubmit && invalidLocation
+                attemptedSubmit && location.isBlank()
             ) {
                 {
-                    Text("Location is required.")
+                    Text("Property address is required.")
                 }
             } else null
         )
+
+        if (locationMode == "manual") {
+
+            Text(
+                text = "Enter the actual address of the rental property.",
+                style = StayMateText12,
+                color = MaterialTheme.colorScheme.secondary
+            )
+
+        } else {
+
+            Text(
+                text = "Please ensure you are currently at the rental property before using GPS.",
+                style = StayMateText13,
+                color = MaterialTheme.colorScheme.secondary
+            )
+
+            OutlinedButton(
+
+                onClick = {
+
+                    if (
+                        propertyLocationRepository
+                            .hasFineLocationPermission()
+                    ) {
+
+                        detectPropertyLocation()
+
+                    } else {
+
+                        propertyPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }
+                },
+
+                enabled = !isPropertyLocationLoading &&
+                        !isPublishing &&
+                        location.isNotBlank(),
+
+                modifier = Modifier.fillMaxWidth()
+
+            ) {
+
+                Text(
+                    text = when {
+
+                        isPropertyLocationLoading ->
+                            "Detecting Property Location..."
+
+                        hasConfirmedPropertyLocation ->
+                            "Detect Property Location Again"
+
+                        else ->
+                            "Detect Property Location"
+                    },
+
+                    style = StayMateSemiBold14
+                )
+            }
+
+            if (isPropertyLocationLoading) {
+
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (hasConfirmedPropertyLocation) {
+
+                Text(
+                    text = "Property location confirmed",
+                    style = StayMateSemiBold14,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                TextButton(
+
+                    onClick = {
+                        selectedLatitude = null
+                        selectedLongitude = null
+                    },
+
+                    enabled = !isPublishing &&
+                            !isPropertyLocationLoading
+
+                ) {
+
+                    Text("Remove GPS Location")
+                }
+            }
+
+            if (
+                attemptedSubmit &&
+                !hasConfirmedPropertyLocation
+            ) {
+
+                Text(
+                    text = "Please detect and confirm the property location.",
+                    style = StayMateText12,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+
+        if (propertyLocationError.isNotBlank()) {
+
+            Text(
+                text = propertyLocationError,
+                style = StayMateText13,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        // =====================================
+// NEAREST UKM CAMPUS PREVIEW
+// =====================================
+
+        val propertyLat = selectedLatitude
+        val propertyLng = selectedLongitude
+
+        if (
+            propertyLat != null &&
+            propertyLng != null &&
+            DistanceUtils.isValidLocation(
+                propertyLat,
+                propertyLng
+            )
+        ) {
+
+            val nearestCampus = CampusLocation.campuses
+
+                .map { campus ->
+
+                    val distance = DistanceUtils.distanceKm(
+                        fromLatitude = campus.latitude,
+                        fromLongitude = campus.longitude,
+                        toLatitude = propertyLat,
+                        toLongitude = propertyLng
+                    )
+
+                    campus to distance
+                }
+
+                .minByOrNull { it.second }
+
+            nearestCampus?.let { result ->
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+
+                        verticalArrangement =
+                            Arrangement.spacedBy(4.dp)
+                    ) {
+
+                        Text(
+                            text = "Nearest UKM Campus",
+                            style = StayMateSemiBold14
+                        )
+
+                        Text(
+                            text = result.first.name,
+                            style = StayMateSemiBold15,
+
+                            color = MaterialTheme
+                                .colorScheme.onPrimaryContainer
+                        )
+
+                        Text(
+                            text = "${DistanceUtils.formatDistance(result.second)} from campus",
+                            style = StayMateText13
+                        )
+                    }
+                }
+            }
+
+        } else {
+
+            Text(
+                text = "Nearest UKM campus will be calculated when property coordinates are available.",
+                style = StayMateText12,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
 
         HorizontalDivider()
 
@@ -759,7 +1253,12 @@ fun AddListingScreen(
                             wifi = wifi,
                             deposit = "RM$rentalDeposit",
                             rooms = newRooms,
-                            tenantPreference = preference
+                            tenantPreference = preference,
+
+                            // Property location information
+                            address = location.trim(),
+                            latitude = selectedLatitude,
+                            longitude = selectedLongitude
                         )
 
                         isPublishing = true
@@ -785,7 +1284,10 @@ fun AddListingScreen(
 
             modifier = Modifier.fillMaxWidth(),
 
-            enabled = !isPublishing && viewModel.databaseReady,
+            enabled = !isPublishing &&
+                    !isPropertyLocationLoading &&
+                    !showLocationConfirmation &&
+                    viewModel.databaseReady,
 
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary

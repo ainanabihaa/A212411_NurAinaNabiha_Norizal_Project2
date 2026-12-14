@@ -108,6 +108,15 @@ fun RentalDetailScreen(
             color = MaterialTheme.colorScheme.secondary
         )
 
+        viewModel.getDistanceFromUserText(rental)?.let { distance ->
+
+            Text(
+                text = "📍 $distance",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
         Text(
             text = rental.rentalPrice,
             style = MaterialTheme.typography.titleLarge.stayMateSemiBold(),

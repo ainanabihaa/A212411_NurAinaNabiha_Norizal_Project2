@@ -89,4 +89,7 @@ dependencies {
 
     // Cloud Firestore
     implementation("com.google.firebase:firebase-firestore")
+
+    // Google Play Services - Location
+    implementation("com.google.android.gms:play-services-location:21.3.0")
 }

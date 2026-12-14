@@ -27,7 +27,11 @@ data class Rental(
     val tenantPreference: String = "Not Specified",
     val cloudId: String = "",
     val ownerUid: String = "",
-    val isDemo: Boolean = false
+    val isDemo: Boolean = false,
+
+    val address: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 val rentalList = listOf(

@@ -25,6 +25,7 @@ import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.CloudR
 import com.example.a212411_nurainanabiha_norizal_Project2.data.mapper.toCloudRental
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.LocationRepository
 
 
 // Rental enquiry visible to the house representative
@@ -47,6 +48,21 @@ class StayMateViewModel(
     private val cloudRentalRepository = CloudRentalRepository()
 
     private val rentalIdManager = RentalIdManager(context)
+
+    // =====================================
+    // GPS AND LOCATION
+    // =====================================
+
+    private val locationRepository = LocationRepository(context)
+
+    var currentLocation by mutableStateOf<LocationPoint?>(null)
+        private set
+
+    var isLocationLoading by mutableStateOf(false)
+        private set
+
+    var locationError by mutableStateOf("")
+        private set
 
     private var localRentalIds: Set<Int> = emptySet()
 
@@ -303,6 +319,112 @@ class StayMateViewModel(
                     "Failed to retrieve cloud rentals",
                     e
                 )
+            }
+        }
+    }
+
+    fun getDistanceFromUserKm(rental: Rental): Double? {
+
+        if (!locationRepository.hasLocationPermission()) {
+            return null
+        }
+
+        val userLocation = currentLocation ?: return null
+
+        val rentalLatitude = rental.latitude ?: return null
+        val rentalLongitude = rental.longitude ?: return null
+
+        if (!DistanceUtils.isValidLocation(
+                rentalLatitude,
+                rentalLongitude
+            )
+        ) {
+            return null
+        }
+
+        return DistanceUtils.distanceKm(
+            fromLatitude = userLocation.latitude,
+            fromLongitude = userLocation.longitude,
+            toLatitude = rentalLatitude,
+            toLongitude = rentalLongitude
+        )
+    }
+
+    fun getDistanceFromUserText(rental: Rental): String? {
+
+        val distance =
+            getDistanceFromUserKm(rental) ?: return null
+
+        return "${DistanceUtils.formatDistance(distance)} from you"
+    }
+
+    fun hasLocationPermission(): Boolean {
+        return locationRepository.hasLocationPermission()
+    }
+
+    fun showLocationPermissionError() {
+        currentLocation = null
+        locationError = "Location permission was not granted."
+    }
+
+    fun refreshCurrentLocation() {
+
+        if (isLocationLoading) return
+
+        viewModelScope.launch {
+
+            isLocationLoading = true
+            locationError = ""
+            currentLocation = null
+
+            try {
+
+                val location =
+                    locationRepository.getCurrentLocation()
+
+                if (location != null) {
+
+                    currentLocation = location
+
+                    android.util.Log.d(
+                        "StayMateLocation",
+                        "Current location retrieved successfully"
+                    )
+
+                } else {
+
+                    locationError =
+                        "Unable to get location. Make sure device location is enabled."
+
+                    android.util.Log.w(
+                        "StayMateLocation",
+                        "Location unavailable"
+                    )
+                }
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: SecurityException) {
+
+                locationError =
+                    "Location permission was not granted."
+
+            } catch (e: Exception) {
+
+                locationError =
+                    "Unable to retrieve your current location."
+
+                android.util.Log.e(
+                    "StayMateLocation",
+                    "Location retrieval failed",
+                    e
+                )
+
+            } finally {
+
+                isLocationLoading = false
             }
         }
     }

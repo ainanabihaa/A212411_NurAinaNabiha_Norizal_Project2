@@ -45,6 +45,8 @@ object Routes {
 
     const val ADD_LISTING = "add_listing"
 
+    const val NEARBY_RENTALS = "nearby_rentals"
+
     const val RENTAL_DETAIL = "rental_detail/{rentalId}"
 
     fun rentalDetail(rentalId: Int): String {
@@ -95,7 +97,10 @@ fun StayMateNavigation() {
                 ?.route
 
             // Hide bottom navigation on Add Listing
-            if (currentRoute != Routes.ADD_LISTING) {
+            if (
+                currentRoute != Routes.ADD_LISTING &&
+                currentRoute != Routes.NEARBY_RENTALS
+            ) {
                 StayMateBottomBar(navController)
             }
         }
@@ -115,6 +120,42 @@ fun StayMateNavigation() {
 
                 HomeScreen(
                     viewModel = stayMateViewModel,
+
+                    onLoginClick = {
+                        navController.navigate(Routes.PROFILE) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onRentalClick = { rentalId ->
+                        navController.navigate(
+                            Routes.rentalDetail(rentalId)
+                        )
+                    },
+
+                    onNearbyRentalsClick = {
+                        navController.navigate(
+                            Routes.NEARBY_RENTALS
+                        ) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            // =====================================
+// NEARBY RENTALS SCREEN
+// =====================================
+
+            composable(Routes.NEARBY_RENTALS) {
+
+                NearbyRentalsScreen(
+
+                    viewModel = stayMateViewModel,
+
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
 
                     onLoginClick = {
                         navController.navigate(Routes.PROFILE) {
