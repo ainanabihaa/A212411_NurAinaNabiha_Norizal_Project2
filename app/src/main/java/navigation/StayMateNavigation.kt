@@ -58,6 +58,13 @@ object Routes {
     fun chat(rentalId: Int): String {
         return "chat/$rentalId"
     }
+
+    const val NEARBY_FACILITIES =
+        "nearby_facilities/{rentalId}"
+
+    fun nearbyFacilities(rentalId: Int): String {
+        return "nearby_facilities/$rentalId"
+    }
 }
 
 
@@ -99,7 +106,8 @@ fun StayMateNavigation() {
             // Hide bottom navigation on Add Listing
             if (
                 currentRoute != Routes.ADD_LISTING &&
-                currentRoute != Routes.NEARBY_RENTALS
+                currentRoute != Routes.NEARBY_RENTALS &&
+                currentRoute != Routes.NEARBY_FACILITIES
             ) {
                 StayMateBottomBar(navController)
             }
@@ -333,6 +341,43 @@ fun StayMateNavigation() {
                         navController.navigate(Routes.PROFILE) {
                             launchSingleTop = true
                         }
+                    },
+
+                    onNearbyFacilitiesClick = { selectedRentalId ->
+
+                        navController.navigate(
+                            Routes.nearbyFacilities(selectedRentalId)
+                        ) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            // =====================================
+            // NEARBY FACILITIES SCREEN
+            // =====================================
+
+            composable(
+                route = Routes.NEARBY_FACILITIES,
+
+                arguments = listOf(
+                    navArgument("rentalId") {
+                        type = NavType.IntType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val rentalId = backStackEntry.arguments
+                    ?.getInt("rentalId") ?: return@composable
+
+                NearbyFacilitiesScreen(
+                    rentalId = rentalId,
+
+                    viewModel = stayMateViewModel,
+
+                    onBackClick = {
+                        navController.popBackStack()
                     }
                 )
             }

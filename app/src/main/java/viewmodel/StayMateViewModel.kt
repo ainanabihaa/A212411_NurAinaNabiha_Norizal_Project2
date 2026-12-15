@@ -27,6 +27,15 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.LocationRepository
 
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.GeocodingRepository
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.NearbyFacilitiesRepository
+import com.example.a212411_nurainanabiha_norizal_Project2.data.remote.model.NominatimResponse
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import retrofit2.HttpException
+import java.io.IOException
+
 
 // Rental enquiry visible to the house representative
 data class OwnerRentalEnquiry(
@@ -55,6 +64,11 @@ class StayMateViewModel(
 
     private val locationRepository = LocationRepository(context)
 
+    private val geocodingRepository = GeocodingRepository()
+
+    private val nearbyFacilitiesRepository =
+        NearbyFacilitiesRepository()
+
     var currentLocation by mutableStateOf<LocationPoint?>(null)
         private set
 
@@ -63,6 +77,48 @@ class StayMateViewModel(
 
     var locationError by mutableStateOf("")
         private set
+
+    // =====================================
+// FORWARD GEOCODING STATE
+// =====================================
+
+    var geocodingResults by mutableStateOf<List<NominatimResponse>>(
+        emptyList()
+    )
+        private set
+
+    var isGeocodingLoading by mutableStateOf(false)
+        private set
+
+    var geocodingError by mutableStateOf("")
+        private set
+
+    var hasSearchedAddress by mutableStateOf(false)
+        private set
+
+    private var geocodingJob: Job? = null
+
+    // =====================================
+    // NEARBY FACILITIES STATE
+    // =====================================
+
+    var nearbyFacilities by mutableStateOf<List<NearbyFacility>>(
+        emptyList()
+    )
+        private set
+
+    var isFacilitiesLoading by mutableStateOf(false)
+        private set
+
+    var facilitiesError by mutableStateOf("")
+        private set
+
+    var hasLoadedFacilities by mutableStateOf(false)
+        private set
+
+    private var facilitiesJob: Job? = null
+
+    private var facilitiesRequestVersion = 0
 
     private var localRentalIds: Set<Int> = emptySet()
 
@@ -427,6 +483,261 @@ class StayMateViewModel(
                 isLocationLoading = false
             }
         }
+    }
+
+    // =====================================
+// FORWARD GEOCODING
+// =====================================
+
+    fun searchPropertyAddress(address: String) {
+
+        clearGeocodingResults()
+
+        val cleanAddress = address.trim()
+
+        if (cleanAddress.isBlank()) {
+
+            geocodingError =
+                "Please enter the property address."
+
+            return
+        }
+
+        geocodingJob = viewModelScope.launch {
+
+            isGeocodingLoading = true
+
+            try {
+
+                geocodingResults =
+                    geocodingRepository.searchAddress(
+                        address = cleanAddress
+                    )
+
+                hasSearchedAddress = true
+
+            } catch (e: CancellationException) {
+
+                throw e
+
+            } catch (e: IOException) {
+
+                geocodingError =
+                    "Unable to connect. Please check your internet connection."
+
+            } catch (e: HttpException) {
+
+                geocodingError = when (e.code()) {
+
+                    429 ->
+                        "Too many requests. Please try again later."
+
+                    503 ->
+                        "Location service is temporarily unavailable."
+
+                    else ->
+                        "Unable to search for the property address."
+                }
+
+            } catch (e: Exception) {
+
+                geocodingError =
+                    "Something went wrong while searching for the address."
+
+            } finally {
+
+                isGeocodingLoading = false
+            }
+        }
+    }
+
+
+    // =====================================
+    // CLEAR GEOCODING STATE
+    // =====================================
+
+    fun clearGeocodingResults() {
+
+        geocodingJob?.cancel()
+
+        geocodingJob = null
+
+        geocodingResults = emptyList()
+
+        geocodingError = ""
+
+        isGeocodingLoading = false
+
+        hasSearchedAddress = false
+    }
+
+    // =====================================
+    // REVERSE GEOCODING
+    // =====================================
+
+    suspend fun resolvePropertyAddress(
+        latitude: Double,
+        longitude: Double
+    ): String {
+
+        val result = geocodingRepository.reverseGeocode(
+            latitude = latitude,
+            longitude = longitude
+        )
+
+        return result.displayName
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException(
+                "No address found for this location."
+            )
+    }
+
+    // =====================================
+    // CLEAR NEARBY FACILITIES STATE
+    // =====================================
+
+    fun loadNearbyFacilities(
+        rental: Rental
+    ) {
+
+        if (isFacilitiesLoading) return
+
+        clearNearbyFacilities()
+
+        val latitude = rental.latitude
+        val longitude = rental.longitude
+
+        if (
+            latitude == null ||
+            longitude == null ||
+            !DistanceUtils.isValidLocation(
+                latitude,
+                longitude
+            )
+        ) {
+
+            facilitiesError =
+                "Property location is unavailable."
+
+            return
+        }
+
+        val requestVersion =
+            facilitiesRequestVersion
+
+        isFacilitiesLoading = true
+
+        facilitiesJob = viewModelScope.launch {
+
+            try {
+
+                val result =
+                    nearbyFacilitiesRepository.getNearbyFacilities(
+                        latitude = latitude,
+                        longitude = longitude
+                    )
+
+                if (
+                    requestVersion == facilitiesRequestVersion
+                ) {
+
+                    nearbyFacilities = result
+
+                    hasLoadedFacilities = true
+                }
+
+            } catch (e: CancellationException) {
+
+                throw e
+
+            } catch (e: IOException) {
+
+                android.util.Log.e(
+                    "StayMateFacilities",
+                    "Network error while retrieving facilities.",
+                    e
+                )
+
+                if (
+                    requestVersion == facilitiesRequestVersion
+                ) {
+
+                    facilitiesError =
+                        "Unable to connect to the facility service. Please try again later."
+                }
+
+            } catch (e: HttpException) {
+
+                android.util.Log.e(
+                    "StayMateFacilities",
+                    "Overpass HTTP error: ${e.code()}",
+                    e
+                )
+
+                if (
+                    requestVersion == facilitiesRequestVersion
+                ) {
+
+                    facilitiesError = when (e.code()) {
+
+                        429 ->
+                            "Too many requests. Please try again later."
+
+                        500, 502, 503, 504 ->
+                            "Facility service is temporarily unavailable. Please try again later."
+
+                        else ->
+                            "Unable to retrieve nearby facilities (HTTP ${e.code()})."
+                    }
+                }
+
+            } catch (e: Exception) {
+
+                android.util.Log.e(
+                    "StayMateFacilities",
+                    "Failed to retrieve nearby facilities.",
+                    e
+                )
+
+                if (
+                    requestVersion == facilitiesRequestVersion
+                ) {
+
+                    facilitiesError =
+                        "Something went wrong while loading nearby facilities."
+                }
+
+            } finally {
+
+                if (
+                    requestVersion == facilitiesRequestVersion
+                ) {
+
+                    isFacilitiesLoading = false
+                }
+            }
+        }
+    }
+
+    // =====================================
+    // CLEAR NEARBY FACILITIES STATE
+    // =====================================
+
+    fun clearNearbyFacilities() {
+
+        facilitiesRequestVersion++
+
+        facilitiesJob?.cancel()
+
+        facilitiesJob = null
+
+        nearbyFacilities = emptyList()
+
+        facilitiesError = ""
+
+        isFacilitiesLoading = false
+
+        hasLoadedFacilities = false
     }
 
     // =====================================
@@ -849,6 +1160,11 @@ class StayMateViewModel(
             rental.name.isBlank() ||
             rental.name.length > 150 ||
             rental.locationRange.isBlank() ||
+            rental.address.isBlank() ||
+            !DistanceUtils.isValidLocation(
+                rental.latitude,
+                rental.longitude
+            ) ||
             rental.rooms.size !in 1..10
         ) {
             return false

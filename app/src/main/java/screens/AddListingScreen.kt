@@ -88,6 +88,22 @@ fun AddListingScreen(
         mutableStateOf<LocationPoint?>(null)
     }
 
+    var pendingPropertyAddress by remember {
+        mutableStateOf("")
+    }
+
+    var showManualCoordinates by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var manualLatitude by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    var manualLongitude by rememberSaveable {
+        mutableStateOf("")
+    }
+
     var showLocationConfirmation by remember {
         mutableStateOf(false)
     }
@@ -142,9 +158,18 @@ fun AddListingScreen(
         mutableStateOf(false)
     }
 
+    DisposableEffect(viewModel) {
+
+        viewModel.clearGeocodingResults()
+
+        onDispose {
+            viewModel.clearGeocodingResults()
+        }
+    }
+
     // =====================================
-// PROPERTY GPS RETRIEVAL
-// =====================================
+    // PROPERTY GPS RETRIEVAL
+    // =====================================
 
     val context = LocalContext.current
 
@@ -156,37 +181,68 @@ fun AddListingScreen(
 
         if (isPropertyLocationLoading) return
 
-        propertyLocationError = ""
-        pendingPropertyLocation = null
-
         selectedLatitude = null
         selectedLongitude = null
 
+        pendingPropertyLocation = null
+        pendingPropertyAddress = ""
+
+        propertyLocationError = ""
         isPropertyLocationLoading = true
+
+        viewModel.clearGeocodingResults()
 
         coroutineScope.launch {
 
             try {
 
+                // Retrieve current GPS coordinates
+
                 val detectedLocation =
                     propertyLocationRepository.getCurrentLocation()
 
                 if (
-                    detectedLocation != null &&
-                    DistanceUtils.isValidLocation(
+                    detectedLocation == null ||
+                    !DistanceUtils.isValidLocation(
                         detectedLocation.latitude,
                         detectedLocation.longitude
                     )
                 ) {
 
-                    pendingPropertyLocation = detectedLocation
-                    showLocationConfirmation = true
+                    propertyLocationError =
+                        "Unable to detect property location."
 
-                } else {
+                    return@launch
+                }
+
+                pendingPropertyLocation = detectedLocation
+
+                // Reverse geocoding
+
+                pendingPropertyAddress = try {
+
+                    viewModel.resolvePropertyAddress(
+
+                        latitude =
+                            detectedLocation.latitude,
+
+                        longitude =
+                            detectedLocation.longitude
+                    )
+
+                } catch (e: CancellationException) {
+
+                    throw e
+
+                } catch (e: Exception) {
 
                     propertyLocationError =
-                        "Unable to detect property location. Please try again."
+                        "Unable to retrieve the address. Please enter it manually."
+
+                    location.trim()
                 }
+
+                showLocationConfirmation = true
 
             } catch (e: CancellationException) {
 
@@ -195,7 +251,7 @@ fun AddListingScreen(
             } catch (e: Exception) {
 
                 propertyLocationError =
-                    "Unable to retrieve GPS location. Please try again."
+                    "Unable to retrieve property location."
 
             } finally {
 
@@ -237,10 +293,7 @@ fun AddListingScreen(
 
     val invalidLocation =
         location.isBlank() ||
-                (
-                        locationMode == "gps" &&
-                                !hasConfirmedPropertyLocation
-                        )
+                !hasConfirmedPropertyLocation
 
     val invalidPrice =
         monthlyPrice == null || monthlyPrice <= 0
@@ -267,13 +320,18 @@ fun AddListingScreen(
 
     if (showLocationConfirmation) {
 
-        pendingPropertyLocation?.let { detectedLocation ->
+        val pendingLocation = pendingPropertyLocation
+
+        if (pendingLocation != null) {
 
             AlertDialog(
 
                 onDismissRequest = {
+
                     showLocationConfirmation = false
+
                     pendingPropertyLocation = null
+                    pendingPropertyAddress = ""
                 },
 
                 title = {
@@ -283,40 +341,54 @@ fun AddListingScreen(
                 text = {
 
                     Column(
+
                         verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                            Arrangement.spacedBy(12.dp)
+
                     ) {
 
                         Text(
-                            "Are you currently at the rental property?"
+                            "Please verify the property address and coordinates."
+                        )
+
+                        OutlinedTextField(
+
+                            value = pendingPropertyAddress,
+
+                            onValueChange = {
+                                pendingPropertyAddress = it
+                            },
+
+                            label = {
+                                Text("Property Address")
+                            },
+
+                            modifier = Modifier.fillMaxWidth(),
+
+                            minLines = 2
                         )
 
                         Text(
-                            text = location,
-                            style = StayMateSemiBold14
+                            "Latitude: ${pendingLocation.latitude}"
                         )
 
                         Text(
-                            text = "Latitude: ${detectedLocation.latitude}",
-                            style = StayMateText12
+                            "Longitude: ${pendingLocation.longitude}"
                         )
 
-                        Text(
-                            text = "Longitude: ${detectedLocation.longitude}",
-                            style = StayMateText12
-                        )
-
-                        detectedLocation.accuracyMeters?.let { accuracy ->
+                        pendingLocation.accuracyMeters?.let {
 
                             Text(
-                                text = "Estimated accuracy: ${accuracy.toInt()} metres",
-                                style = StayMateText12
+                                "Estimated GPS accuracy: ${it.toInt()} m"
                             )
                         }
 
                         Text(
-                            text = "Only confirm if this GPS location belongs to the rental property.",
-                            style = StayMateText13
+
+                            text =
+                                "Confirm only if these coordinates represent the actual rental property.",
+
+                            style = StayMateText12
                         )
                     }
                 },
@@ -327,22 +399,31 @@ fun AddListingScreen(
 
                         onClick = {
 
+                            location =
+                                pendingPropertyAddress.trim()
+
                             selectedLatitude =
-                                detectedLocation.latitude
+                                pendingLocation.latitude
 
                             selectedLongitude =
-                                detectedLocation.longitude
+                                pendingLocation.longitude
 
                             showLocationConfirmation = false
+
                             pendingPropertyLocation = null
+                            pendingPropertyAddress = ""
 
                             propertyLocationError = ""
-                            publishError = ""
-                        }
+
+                            viewModel.clearGeocodingResults()
+                        },
+
+                        enabled =
+                            pendingPropertyAddress.isNotBlank()
 
                     ) {
 
-                        Text("Confirm Location")
+                        Text("Confirm")
                     }
                 },
 
@@ -351,8 +432,11 @@ fun AddListingScreen(
                     TextButton(
 
                         onClick = {
+
                             showLocationConfirmation = false
+
                             pendingPropertyLocation = null
+                            pendingPropertyAddress = ""
                         }
 
                     ) {
@@ -540,16 +624,25 @@ fun AddListingScreen(
                 selected = locationMode == "manual",
                 onClick = {
 
-                    if (!isPropertyLocationLoading && !isPublishing) {
+                    if (
+                        !isPropertyLocationLoading &&
+                        !viewModel.isGeocodingLoading &&
+                        !isPublishing &&
+                        !showLocationConfirmation &&
+                        locationMode != "manual"
+                    ) {
 
                         locationMode = "manual"
 
                         selectedLatitude = null
                         selectedLongitude = null
+
                         pendingPropertyLocation = null
+                        pendingPropertyAddress = ""
 
                         propertyLocationError = ""
-                        publishError = ""
+
+                        viewModel.clearGeocodingResults()
                     }
                 }
             )
@@ -559,11 +652,25 @@ fun AddListingScreen(
                 selected = locationMode == "gps",
                 onClick = {
 
-                    if (!isPropertyLocationLoading && !isPublishing) {
+                    if (
+                        !isPropertyLocationLoading &&
+                        !viewModel.isGeocodingLoading &&
+                        !isPublishing &&
+                        !showLocationConfirmation &&
+                        locationMode != "gps"
+                    ) {
 
                         locationMode = "gps"
+
+                        selectedLatitude = null
+                        selectedLongitude = null
+
+                        pendingPropertyLocation = null
+                        pendingPropertyAddress = ""
+
                         propertyLocationError = ""
-                        publishError = ""
+
+                        viewModel.clearGeocodingResults()
                     }
                 }
             )
@@ -573,13 +680,19 @@ fun AddListingScreen(
             value = location,
 
             onValueChange = {
+
                 location = it
 
                 selectedLatitude = null
                 selectedLongitude = null
 
+                pendingPropertyLocation = null
+                pendingPropertyAddress = ""
+
                 propertyLocationError = ""
                 publishError = ""
+
+                viewModel.clearGeocodingResults()
             },
 
             label = {
@@ -596,7 +709,8 @@ fun AddListingScreen(
             maxLines = 4,
 
             enabled = !isPropertyLocationLoading &&
-                    !isPublishing,
+                    !isPublishing &&
+                    !showLocationConfirmation,
 
             isError = attemptedSubmit &&
                     location.isBlank(),
@@ -612,12 +726,152 @@ fun AddListingScreen(
 
         if (locationMode == "manual") {
 
-            Text(
-                text = "Enter the actual address of the rental property.",
-                style = StayMateText12,
-                color = MaterialTheme.colorScheme.secondary
-            )
+            // SEARCH ADDRESS BUTTON
 
+            OutlinedButton(
+
+                onClick = {
+
+                    selectedLatitude = null
+                    selectedLongitude = null
+
+                    propertyLocationError = ""
+
+                    viewModel.searchPropertyAddress(
+                        address = location
+                    )
+                },
+
+                modifier = Modifier.fillMaxWidth(),
+
+                enabled =
+                    location.isNotBlank() &&
+                            !viewModel.isGeocodingLoading &&
+                            !isPropertyLocationLoading &&
+                            !isPublishing &&
+                            !showLocationConfirmation
+
+            ) {
+
+                Text(
+
+                    text =
+                        if (viewModel.isGeocodingLoading) {
+                            "Searching Address..."
+                        } else {
+                            "Search Address"
+                        }
+                )
+            }
+
+
+            // LOADING STATE
+
+            if (viewModel.isGeocodingLoading) {
+
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+
+            // SEARCH ERROR
+
+            if (viewModel.geocodingError.isNotBlank()) {
+
+                Text(
+
+                    text = viewModel.geocodingError,
+
+                    color = MaterialTheme.colorScheme.error,
+
+                    style = StayMateText12
+                )
+            }
+
+
+            // NO MATCHING ADDRESS
+
+            if (
+                viewModel.hasSearchedAddress &&
+                viewModel.geocodingResults.isEmpty()
+            ) {
+
+                Text(
+
+                    text =
+                        "No matching address found. Try a more specific address.",
+
+                    style = StayMateText12,
+
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+
+            // MATCHING ADDRESS RESULTS
+
+            if (viewModel.geocodingResults.isNotEmpty()) {
+
+                Text(
+
+                    text = "Matching Addresses",
+
+                    style = StayMateSemiBold15
+                )
+
+                viewModel.geocodingResults.forEach { result ->
+
+                    OutlinedButton(
+
+                        onClick = {
+
+                            val latitude =
+                                result.latitude?.toDoubleOrNull()
+
+                            val longitude =
+                                result.longitude?.toDoubleOrNull()
+
+                            if (
+                                latitude != null &&
+                                longitude != null &&
+                                DistanceUtils.isValidLocation(
+                                    latitude,
+                                    longitude
+                                )
+                            ) {
+
+                                pendingPropertyLocation =
+                                    LocationPoint(
+                                        latitude = latitude,
+                                        longitude = longitude
+                                    )
+
+                                pendingPropertyAddress =
+                                    result.displayName.orEmpty()
+
+                                showLocationConfirmation = true
+                            }
+                        },
+
+                        modifier = Modifier.fillMaxWidth(),
+
+                        enabled =
+                            !isPublishing &&
+                                    !isPropertyLocationLoading &&
+                                    !showLocationConfirmation
+
+                    ) {
+
+                        Text(
+
+                            text = result.displayName.orEmpty(),
+
+                            style = StayMateText12
+                        )
+                    }
+                }
+            }
         } else {
 
             Text(
@@ -648,9 +902,11 @@ fun AddListingScreen(
                     }
                 },
 
-                enabled = !isPropertyLocationLoading &&
-                        !isPublishing &&
-                        location.isNotBlank(),
+                enabled =
+                    !isPropertyLocationLoading &&
+                            !isPublishing &&
+                            !viewModel.isGeocodingLoading &&
+                            !showLocationConfirmation,
 
                 modifier = Modifier.fillMaxWidth()
 
@@ -704,17 +960,18 @@ fun AddListingScreen(
                 }
             }
 
-            if (
-                attemptedSubmit &&
-                !hasConfirmedPropertyLocation
-            ) {
 
-                Text(
-                    text = "Please detect and confirm the property location.",
-                    style = StayMateText12,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+        }
+
+        if (
+            attemptedSubmit &&
+            !hasConfirmedPropertyLocation
+        ) {
+            Text(
+                text = "Please confirm the property location before publishing.",
+                color = MaterialTheme.colorScheme.error,
+                style = StayMateText12
+            )
         }
 
         if (propertyLocationError.isNotBlank()) {
@@ -727,8 +984,144 @@ fun AddListingScreen(
         }
 
         // =====================================
-// NEAREST UKM CAMPUS PREVIEW
-// =====================================
+        // MANUAL COORDINATES FALLBACK
+        // =====================================
+
+        TextButton(
+
+            onClick = {
+                showManualCoordinates =
+                    !showManualCoordinates
+            },
+
+            enabled =
+                !isPublishing &&
+                        !isPropertyLocationLoading &&
+                        !viewModel.isGeocodingLoading &&
+                        !showLocationConfirmation
+
+        ) {
+
+            Text(
+
+                text =
+                    if (showManualCoordinates) {
+                        "Hide Manual Coordinates"
+                    } else {
+                        "Enter Coordinates Manually"
+                    }
+            )
+        }
+
+        if (showManualCoordinates) {
+
+            Text(
+
+                text =
+                    "Use this option if address search or GPS is unavailable.",
+
+                style = StayMateText12
+            )
+
+            OutlinedTextField(
+
+                value = manualLatitude,
+
+                onValueChange = {
+                    manualLatitude = it
+                },
+
+                label = {
+                    Text("Latitude")
+                },
+
+                modifier = Modifier.fillMaxWidth(),
+
+                singleLine = true,
+
+                enabled = !isPublishing &&
+                        !isPropertyLocationLoading &&
+                        !showLocationConfirmation
+            )
+
+            OutlinedTextField(
+
+                value = manualLongitude,
+
+                onValueChange = {
+                    manualLongitude = it
+                },
+
+                label = {
+                    Text("Longitude")
+                },
+
+                modifier = Modifier.fillMaxWidth(),
+
+                singleLine = true,
+
+                enabled = !isPublishing &&
+                        !isPropertyLocationLoading &&
+                        !showLocationConfirmation
+            )
+
+            OutlinedButton(
+
+                onClick = {
+
+                    val latitude =
+                        manualLatitude.toDoubleOrNull()
+
+                    val longitude =
+                        manualLongitude.toDoubleOrNull()
+
+                    if (
+                        latitude != null &&
+                        longitude != null &&
+                        DistanceUtils.isValidLocation(
+                            latitude,
+                            longitude
+                        )
+                    ) {
+
+                        propertyLocationError = ""
+
+                        pendingPropertyLocation =
+                            LocationPoint(
+                                latitude = latitude,
+                                longitude = longitude
+                            )
+
+                        pendingPropertyAddress =
+                            location.trim()
+
+                        showLocationConfirmation = true
+
+                    } else {
+
+                        propertyLocationError =
+                            "Please enter valid latitude and longitude."
+                    }
+                },
+
+                modifier = Modifier.fillMaxWidth(),
+
+                enabled =
+                    location.isNotBlank() &&
+                            !isPublishing &&
+                            !isPropertyLocationLoading &&
+                            !viewModel.isGeocodingLoading &&
+                            !showLocationConfirmation
+
+            ) {
+
+                Text("Verify Coordinates")
+            }
+        }
+
+        // =====================================
+        // NEAREST UKM CAMPUS PREVIEW
+        // =====================================
 
         val propertyLat = selectedLatitude
         val propertyLng = selectedLongitude
@@ -805,6 +1198,15 @@ fun AddListingScreen(
                 color = MaterialTheme.colorScheme.secondary
             )
         }
+
+        Text(
+
+            text = "© OpenStreetMap contributors",
+
+            style = StayMateText12,
+
+            color = MaterialTheme.colorScheme.secondary
+        )
 
         HorizontalDivider()
 
@@ -1286,6 +1688,7 @@ fun AddListingScreen(
 
             enabled = !isPublishing &&
                     !isPropertyLocationLoading &&
+                    !viewModel.isGeocodingLoading &&
                     !showLocationConfirmation &&
                     viewModel.databaseReady,
 

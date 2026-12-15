@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateRentalHeading
 import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateSemiBold
 import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateBold
+import com.example.a212411_nurainanabiha_norizal_Project2.data.DistanceUtils
 
 // =====================================
 // RENTAL DETAIL SCREEN
@@ -28,7 +29,8 @@ fun RentalDetailScreen(
     viewModel: StayMateViewModel,
     onBackClick: () -> Unit,
     onChatClick: (Int) -> Unit,
-    onLoginClick: () -> Unit
+    onLoginClick: () -> Unit,
+    onNearbyFacilitiesClick: (Int) -> Unit
 ) {
 
     val rental = viewModel.getRental(rentalId)
@@ -122,6 +124,32 @@ fun RentalDetailScreen(
             style = MaterialTheme.typography.titleLarge.stayMateSemiBold(),
             color = MaterialTheme.colorScheme.primary
         )
+
+        Text(
+            text = rental.rentalPrice,
+            style = MaterialTheme.typography.titleLarge.stayMateSemiBold(),
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        // =====================================
+        // NEARBY FACILITIES BUTTON
+        // =====================================
+
+        OutlinedButton(
+            onClick = {
+                onNearbyFacilitiesClick(rental.id)
+            },
+
+            enabled = DistanceUtils.isValidLocation(
+                rental.latitude,
+                rental.longitude
+            ),
+
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Nearby Facilities")
+        }
+
 
         // AVAILABLE SPOTS STATUS
         Card(

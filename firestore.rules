@@ -1,10 +1,12 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // =====================================
     // USER PROFILES
+    // =====================================
+
     match /users/{userId} {
 
       function isOwner() {
@@ -36,7 +38,10 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // =====================================
     // RENTAL LISTINGS
+    // =====================================
+
     match /rentals/{rentalId} {
 
       function signedIn() {
@@ -49,44 +54,63 @@ service cloud.firestore {
           && resource.data.isDemo == false;
       }
 
+      // Validate individual rooms
       function validRoom(room) {
-  return room is map
-    && room.keys().hasAll([
-      'id', 'name', 'capacity',
-      'occupantUids', 'occupiedCount'
-    ])
-    && room.keys().hasOnly([
-      'id', 'name', 'capacity',
-      'occupantUids', 'occupiedCount'
-    ])
-    && room.id is int
-    && room.id > 0
-    && room.name is string
-    && room.name.size() > 0
-    && room.name.size() <= 50
-    && room.capacity is int
-    && room.capacity >= 1
-    && room.capacity <= 20
-    && room.occupantUids == []
-    && room.occupiedCount == 0;
-}
+        return room is map
+          && room.keys().hasAll([
+            'id', 'name', 'capacity',
+            'occupantUids', 'occupiedCount'
+          ])
+          && room.keys().hasOnly([
+            'id', 'name', 'capacity',
+            'occupantUids', 'occupiedCount'
+          ])
+          && room.id is int
+          && room.id > 0
+          && room.name is string
+          && room.name.size() > 0
+          && room.name.size() <= 50
+          && room.capacity is int
+          && room.capacity >= 1
+          && room.capacity <= 20
+          && room.occupantUids == []
+          && room.occupiedCount == 0;
+      }
 
-function validNewRooms(rooms) {
-  return rooms is list
-    && rooms.size() >= 1
-    && rooms.size() <= 10
-    && validRoom(rooms[0])
-    && (rooms.size() < 2 || validRoom(rooms[1]))
-    && (rooms.size() < 3 || validRoom(rooms[2]))
-    && (rooms.size() < 4 || validRoom(rooms[3]))
-    && (rooms.size() < 5 || validRoom(rooms[4]))
-    && (rooms.size() < 6 || validRoom(rooms[5]))
-    && (rooms.size() < 7 || validRoom(rooms[6]))
-    && (rooms.size() < 8 || validRoom(rooms[7]))
-    && (rooms.size() < 9 || validRoom(rooms[8]))
-    && (rooms.size() < 10 || validRoom(rooms[9]));
-}
+      // Validate rooms for newly published listings
+      function validNewRooms(rooms) {
+        return rooms is list
+          && rooms.size() >= 1
+          && rooms.size() <= 10
+          && validRoom(rooms[0])
+          && (rooms.size() < 2 || validRoom(rooms[1]))
+          && (rooms.size() < 3 || validRoom(rooms[2]))
+          && (rooms.size() < 4 || validRoom(rooms[3]))
+          && (rooms.size() < 5 || validRoom(rooms[4]))
+          && (rooms.size() < 6 || validRoom(rooms[5]))
+          && (rooms.size() < 7 || validRoom(rooms[6]))
+          && (rooms.size() < 8 || validRoom(rooms[7]))
+          && (rooms.size() < 9 || validRoom(rooms[8]))
+          && (rooms.size() < 10 || validRoom(rooms[9]));
+      }
 
+      // =====================================
+      // MANDATORY PROPERTY LOCATION
+      // =====================================
+
+      function hasRequiredPropertyLocation(data) {
+        return data.address is string
+          && data.address.size() > 0
+          && data.address.matches('.*[^\\s].*')
+          && data.latitude is number
+          && data.longitude is number
+          && data.latitude >= -90
+          && data.latitude <= 90
+          && data.longitude >= -180
+          && data.longitude <= 180;
+      }
+
+      // Validate rental document
       function validRental() {
         let d = request.resource.data;
 
@@ -118,13 +142,7 @@ function validNewRooms(rooms) {
         && d.rentalPrice is string
         && d.rooms is list
         && d.rooms.size() <= 50
-        && (
-          (d.latitude == null && d.longitude == null)
-          ||
-          (d.latitude is number && d.longitude is number
-            && d.latitude >= -90 && d.latitude <= 90
-            && d.longitude >= -180 && d.longitude <= 180)
-        );
+        && hasRequiredPropertyLocation(d);
       }
 
       // Guest users can browse public listings
@@ -146,7 +164,10 @@ function validNewRooms(rooms) {
       allow delete: if isRentalOwner();
     }
 
-    // Deny access to unspecified collections
+    // =====================================
+    // DEFAULT ACCESS RESTRICTION
+    // =====================================
+
     match /{document=**} {
       allow read, write: if false;
     }
