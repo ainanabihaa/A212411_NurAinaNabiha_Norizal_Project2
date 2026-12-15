@@ -28,9 +28,7 @@ fun WishlistScreen(
     onChatClick: (Int) -> Unit = {},
     onExploreClick: () -> Unit
 ) {
-    val favorites = viewModel.rentals.filter {
-        it.id in viewModel.favoriteRentalIds
-    }
+    val favorites = viewModel.wishlistRentals
 
     Column(
         modifier = Modifier
@@ -97,6 +95,34 @@ fun WishlistScreen(
                         Text("Go to Login")
                     }
                 }
+            }
+
+        } else if (viewModel.wishlistError.isNotBlank() &&
+            favorites.isEmpty()
+        ) {
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = viewModel.wishlistError,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+        } else if (!viewModel.savedRentalsReady) {
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
             }
 
         } else if (favorites.isEmpty()) {

@@ -35,6 +35,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import retrofit2.HttpException
 import java.io.IOException
+import androidx.compose.runtime.snapshotFlow
+import com.example.a212411_nurainanabiha_norizal_Project2.data.entity.SavedRentalEntity
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.SavedRentalRepository
+import com.example.a212411_nurainanabiha_norizal_Project2.data.mapper.toSavedRentalModel
+import kotlinx.coroutines.flow.collectLatest
+import com.google.firebase.firestore.FirebaseFirestoreException
 
 
 // Rental enquiry visible to the house representative
@@ -55,6 +61,9 @@ class StayMateViewModel(
     // =====================================
 
     private val cloudRentalRepository = CloudRentalRepository()
+
+    private val savedRentalRepository =
+        SavedRentalRepository(context)
 
     private val rentalIdManager = RentalIdManager(context)
 
@@ -128,6 +137,9 @@ class StayMateViewModel(
     var cloudRentals by mutableStateOf<List<CloudRental>>(emptyList())
         private set
 
+    var isRentalDataServerConfirmed by mutableStateOf(false)
+        private set
+
     var isRentalLoading by mutableStateOf(true)
         private set
 
@@ -189,14 +201,99 @@ class StayMateViewModel(
     // Prevent overlapping database toggle operations.
     private val favoriteMutex = Mutex()
 
+    // =====================================
+// OFFLINE WISHLIST STATE
+// =====================================
+
+    private var databaseSavedRentals by mutableStateOf<
+            List<SavedRentalEntity>
+            >(emptyList())
+
+    var savedRentalsReady by mutableStateOf(false)
+        private set
+
+    var wishlistError by mutableStateOf("")
+        private set
+
+    // Only expose saved rentals belonging to
+    // the currently authenticated account.
+    private val currentAccountSavedRentals: List<SavedRentalEntity>
+        get() {
+
+            val uid = currentUserUid ?: return emptyList()
+
+            if (authRepository.currentUser?.uid != uid) {
+                return emptyList()
+            }
+
+            return databaseSavedRentals.filter {
+                it.accountUid == uid
+            }
+        }
+
+    // Convert Room snapshots into existing Rental models.
+    val savedRentalModels: List<Rental>
+        get() = currentAccountSavedRentals.map {
+            it.toSavedRentalModel(context)
+        }
+
+    // =====================================
+// COMBINED WISHLIST DISPLAY DATA
+// =====================================
+
+    val wishlistRentals: List<Rental>
+        get() {
+
+            if (currentUserUid == null) {
+                return emptyList()
+            }
+
+            val cachedRentals = savedRentalModels.map { cached ->
+
+                rentals.firstOrNull {
+                    it.cloudId == cached.cloudId
+                } ?: cached
+            }
+
+            val legacyRentals = rentals.filter {
+                it.id in favoriteRentalIds
+            }
+
+            return (cachedRentals + legacyRentals)
+                .distinctBy { rental ->
+
+                    rental.cloudId.ifBlank {
+                        "local_${rental.id}"
+                    }
+                }
+        }
+
     // Each account has its own wishlist.
     val favoriteRentalIds: Set<Int>
-        get() = databaseFavorites
-            .filter {
-                it.username.equals(userName, ignoreCase = true)
+        get() {
+
+            if (currentUserUid == null) {
+                return emptySet()
             }
-            .map { it.rentalId }
-            .toSet()
+
+            val savedIds = currentAccountSavedRentals.map { saved ->
+
+                rentals.firstOrNull {
+                    it.cloudId == saved.cloudId
+                }?.id ?: saved.rentalId
+            }
+
+            val legacyIds = databaseFavorites
+                .filter {
+                    it.username.equals(
+                        userName,
+                        ignoreCase = true
+                    )
+                }
+                .map { it.rentalId }
+
+            return (savedIds + legacyIds).toSet()
+        }
 
     // =====================================
     // CHAT HISTORY
@@ -311,6 +408,7 @@ class StayMateViewModel(
     init {
         initializeDatabase()
         observeFavorites()
+        observeSavedRentals()
         restoreSession()
         observeCloudRentals()
     }
@@ -324,16 +422,21 @@ class StayMateViewModel(
         viewModelScope.launch {
 
             isRentalLoading = true
+            isRentalDataServerConfirmed = false
 
             try {
 
                 cloudRentalRepository.observeRentals()
-                    .collect { listings ->
+                    .collect { snapshot ->
+
+                        val listings = snapshot.listings
+
+                        isRentalDataServerConfirmed = false
 
                         // Store original Firestore data.
                         cloudRentals = listings
 
-                        // Convert Firestore data into existing UI models.
+                        // Convert Firestore data into UI models.
                         rentals = listings.map { cloudRental ->
 
                             val localId = rentalIdManager.getLocalId(
@@ -347,8 +450,18 @@ class StayMateViewModel(
 
                         }.sortedBy { it.id }
 
+                        isRentalDataServerConfirmed =
+                            snapshot.isServerConfirmed
+
                         isRentalLoading = false
                         rentalError = ""
+
+                        // Only refresh Room using confirmed server data.
+                        if (isRentalDataServerConfirmed) {
+
+                            migrateLegacyFavorites()
+                            refreshSavedRentalCache()
+                        }
 
                         android.util.Log.d(
                             "StayMateCloud",
@@ -357,17 +470,18 @@ class StayMateViewModel(
 
                         android.util.Log.d(
                             "StayMateCloud",
-                            "UI updated with ${rentals.size} rentals"
+                            "Server confirmed: $isRentalDataServerConfirmed"
                         )
                     }
 
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
 
                 throw e
 
             } catch (e: Exception) {
 
                 isRentalLoading = false
+                isRentalDataServerConfirmed = false
                 rentalError = "Unable to load rental listings."
 
                 android.util.Log.e(
@@ -375,6 +489,152 @@ class StayMateViewModel(
                     "Failed to retrieve cloud rentals",
                     e
                 )
+            }
+        }
+    }
+
+    // =====================================
+// MIGRATE LEGACY FAVORITES
+// =====================================
+
+    private fun migrateLegacyFavorites() {
+
+        if (!isRentalDataServerConfirmed) {
+            return
+        }
+
+        val uid = currentUserUid ?: return
+
+        if (authRepository.currentUser?.uid != uid) {
+            return
+        }
+
+        val account = localAccountKey(uid)
+
+        viewModelScope.launch {
+
+            favoriteMutex.withLock {
+
+                try {
+
+                    val legacyIds = repository
+                        .getFavoriteRentalIds(account)
+                        .first()
+
+                    for (rentalId in legacyIds) {
+
+                        if (
+                            currentUserUid != uid ||
+                            authRepository.currentUser?.uid != uid ||
+                            !isRentalDataServerConfirmed
+                        ) {
+                            return@withLock
+                        }
+
+                        // Only migrate verified demo rental mappings.
+                        if (rentalId !in 1..6) {
+                            continue
+                        }
+
+                        val rental = rentals.firstOrNull {
+
+                            it.id == rentalId &&
+                                    it.cloudId == "demo_$rentalId" &&
+                                    it.isDemo
+
+                        } ?: continue
+
+                        savedRentalRepository.migrateLegacyFavorite(
+                            accountUid = uid,
+                            rental = rental
+                        )
+
+                        // Remove the legacy record only after
+                        // successfully saving the new snapshot.
+                        repository.deleteFavorite(
+                            username = account,
+                            rentalId = rentalId
+                        )
+                    }
+
+                } catch (e: CancellationException) {
+
+                    throw e
+
+                } catch (e: Exception) {
+
+                    android.util.Log.e(
+                        "StayMateWishlist",
+                        "Legacy favorite migration failed",
+                        e
+                    )
+                }
+            }
+        }
+    }
+
+    // =====================================
+    // REFRESH SAVED RENTAL CACHE
+    // =====================================
+
+    private fun refreshSavedRentalCache() {
+
+        if (!isRentalDataServerConfirmed) {
+            return
+        }
+
+        val uid = currentUserUid ?: return
+
+        if (authRepository.currentUser?.uid != uid) {
+            return
+        }
+
+        val availableRentals = rentals.toList()
+
+        viewModelScope.launch {
+
+            favoriteMutex.withLock {
+
+                try {
+
+                    val savedRentals = savedRentalRepository
+                        .getSavedRentals(uid)
+                        .first()
+
+                    for (savedRental in savedRentals) {
+
+                        if (
+                            currentUserUid != uid ||
+                            authRepository.currentUser?.uid != uid ||
+                            !isRentalDataServerConfirmed ||
+                            rentals != availableRentals
+                        ) {
+                            return@withLock
+                        }
+
+                        val updatedRental = availableRentals
+                            .firstOrNull {
+                                it.cloudId == savedRental.cloudId
+                            } ?: continue
+
+                        savedRentalRepository.refreshSavedRental(
+                            accountUid = uid,
+                            rental = updatedRental
+                        )
+                    }
+
+                } catch (e: CancellationException) {
+
+                    throw e
+
+                } catch (e: Exception) {
+
+                    android.util.Log.e(
+                        "StayMateWishlist",
+                        "Failed to refresh saved rental cache",
+                        e
+                    )
+                }
             }
         }
     }
@@ -757,6 +1017,70 @@ class StayMateViewModel(
     }
 
     // =====================================
+// OBSERVE OFFLINE WISHLIST
+// =====================================
+
+    private fun observeSavedRentals() {
+
+        viewModelScope.launch {
+
+            snapshotFlow { currentUserUid }
+                .collectLatest { uid ->
+
+                    databaseSavedRentals = emptyList()
+                    savedRentalsReady = false
+                    wishlistError = ""
+
+                    if (
+                        uid == null ||
+                        authRepository.currentUser?.uid != uid
+                    ) {
+
+                        savedRentalsReady = true
+                        return@collectLatest
+                    }
+
+                    try {
+
+                        savedRentalRepository
+                            .getSavedRentals(uid)
+                            .collect { savedRentals ->
+
+                                if (
+                                    currentUserUid == uid &&
+                                    authRepository.currentUser?.uid == uid
+                                ) {
+
+                                    databaseSavedRentals = savedRentals
+                                    savedRentalsReady = true
+                                }
+                            }
+
+                    } catch (e: CancellationException) {
+
+                        throw e
+
+                    } catch (e: Exception) {
+
+                        if (currentUserUid == uid) {
+
+                            wishlistError =
+                                "Unable to retrieve saved rentals."
+
+                            savedRentalsReady = false
+                        }
+
+                        android.util.Log.e(
+                            "StayMateWishlist",
+                            "Failed to observe saved rentals",
+                            e
+                        )
+                    }
+                }
+        }
+    }
+
+    // =====================================
     // INITIAL DATA SEEDING AND RETRIEVAL
     // =====================================
 
@@ -955,37 +1279,109 @@ class StayMateViewModel(
             }
     }
 
-// =====================================
-// LOAD FIRESTORE USER PROFILE
-// =====================================
+    // =====================================
+    // LOAD FIRESTORE USER PROFILE
+    // =====================================
 
-    private fun loadUserProfile(uid: String) {
+    private fun loadUserProfile(
+        uid: String,
+        allowCachedProfile: Boolean = false
+    ) {
 
         userProfileRepository.getProfile(uid)
             .addOnSuccessListener { document ->
 
-                val profile = document.toObject(UserProfile::class.java)
-
-                if (profile == null || profile.uid != uid) {
-                    failAuthentication("Account profile not found.")
+                if (authRepository.currentUser?.uid != uid) {
                     return@addOnSuccessListener
                 }
 
+                val profile =
+                    document.toObject(UserProfile::class.java)
+
+                if (profile == null || profile.uid != uid) {
+
+                    failAuthentication(
+                        "Account profile not found."
+                    )
+
+                    return@addOnSuccessListener
+                }
+
+                activateUserProfile(profile)
+            }
+            .addOnFailureListener { error ->
+
                 if (authRepository.currentUser?.uid != uid) {
-                    failAuthentication("Authentication session changed.")
+                    return@addOnFailureListener
+                }
+
+                val errorCode =
+                    (error as? FirebaseFirestoreException)?.code
+
+                val canUseCache = errorCode in setOf(
+                    FirebaseFirestoreException.Code.UNAVAILABLE,
+                    FirebaseFirestoreException.Code.DEADLINE_EXCEEDED
+                )
+
+                if (allowCachedProfile && canUseCache) {
+
+                    loadCachedUserProfile(uid)
+
+                } else {
+
+                    failAuthentication(
+                        "Unable to load your account profile."
+                    )
+                }
+            }
+    }
+
+    // =====================================
+    // LOAD CACHED USER PROFILE
+    // =====================================
+
+    private fun loadCachedUserProfile(uid: String) {
+
+        userProfileRepository.getCachedProfile(uid)
+            .addOnSuccessListener { document ->
+
+                if (authRepository.currentUser?.uid != uid) {
+                    return@addOnSuccessListener
+                }
+
+                val profile =
+                    document.toObject(UserProfile::class.java)
+
+                if (profile == null || profile.uid != uid) {
+
+                    isAuthLoading = false
+
+                    authError =
+                        "Account information is unavailable offline. " +
+                                "Please reconnect to the internet."
+
                     return@addOnSuccessListener
                 }
 
                 activateUserProfile(profile)
             }
             .addOnFailureListener {
-                failAuthentication("Unable to load your account profile.")
+
+                if (authRepository.currentUser?.uid != uid) {
+                    return@addOnFailureListener
+                }
+
+                isAuthLoading = false
+
+                authError =
+                    "Unable to restore your account offline. " +
+                            "Please reconnect to the internet."
             }
     }
 
-// =====================================
-// ACTIVATE USER PROFILE
-// =====================================
+    // =====================================
+    // ACTIVATE USER PROFILE
+    // =====================================
 
     private fun activateUserProfile(profile: UserProfile) {
 
@@ -1016,6 +1412,9 @@ class StayMateViewModel(
                 authError = ""
                 isAuthLoading = false
 
+                migrateLegacyFavorites()
+                refreshSavedRentalCache()
+
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1036,7 +1435,10 @@ class StayMateViewModel(
 
         isAuthLoading = true
 
-        loadUserProfile(firebaseUser.uid)
+        loadUserProfile(
+            uid = firebaseUser.uid,
+            allowCachedProfile = true
+        )
     }
 
     // =====================================
@@ -1078,31 +1480,69 @@ class StayMateViewModel(
     }
 
     // Insert or remove a favorite using Room Database.
+    // =====================================
+// TOGGLE OFFLINE WISHLIST
+// =====================================
+
     fun toggleFavorite(rentalId: Int) {
 
+        val uid = currentUserUid ?: return
+
         if (
+            authRepository.currentUser?.uid != uid ||
             !databaseReady ||
             !favoritesReady ||
-            userName == "Guest" ||
-            getRental(rentalId) == null ||
-            rentalId !in localRentalIds
+            !savedRentalsReady
         ) {
             return
         }
 
         val account = userName.lowercase()
 
+        val rental = getRental(rentalId)
+            ?: getSavedRentalModel(rentalId)
+            ?: return
+
+        if (rental.cloudId.isBlank()) {
+
+            wishlistError =
+                "This rental cannot be saved."
+
+            return
+        }
+
         viewModelScope.launch {
 
             favoriteMutex.withLock {
 
+                if (
+                    currentUserUid != uid ||
+                    authRepository.currentUser?.uid != uid
+                ) {
+                    return@withLock
+                }
+
                 try {
 
-                    val current = repository
+                    wishlistError = ""
+
+                    val legacyIds = repository
                         .getFavoriteRentalIds(account)
                         .first()
 
-                    if (rentalId in current) {
+                    if (
+                        currentUserUid != uid ||
+                        authRepository.currentUser?.uid != uid
+                    ) {
+                        return@withLock
+                    }
+
+                    if (rentalId in legacyIds) {
+
+                        savedRentalRepository.removeSavedRental(
+                            accountUid = uid,
+                            cloudId = rental.cloudId
+                        )
 
                         repository.deleteFavorite(
                             username = account,
@@ -1111,21 +1551,27 @@ class StayMateViewModel(
 
                     } else {
 
-                        repository.insertFavorite(
-                            FavoriteEntity(
-                                username = account,
-                                rentalId = rentalId
-                            )
+                        savedRentalRepository.toggleSavedRental(
+                            accountUid = uid,
+                            rental = rental
                         )
                     }
 
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
+
                     throw e
+
                 } catch (e: Exception) {
 
+                    if (currentUserUid == uid) {
+
+                        wishlistError =
+                            "Unable to update your wishlist."
+                    }
+
                     android.util.Log.e(
-                        "StayMate",
-                        "Failed to update favorite",
+                        "StayMateWishlist",
+                        "Failed to update saved rental",
                         e
                     )
                 }
@@ -1139,6 +1585,20 @@ class StayMateViewModel(
 
     fun getRental(rentalId: Int): Rental? {
         return rentals.find { it.id == rentalId }
+    }
+
+    // =====================================
+    // RETRIEVE SAVED RENTAL SNAPSHOT
+    // =====================================
+
+    fun getSavedRentalModel(rentalId: Int): Rental? {
+
+        return savedRentalModels.firstOrNull { rental ->
+
+            rental.cloudId.isNotBlank() &&
+                    rental.id == rentalId &&
+                    rentalIdManager.getLocalId(rental.cloudId) == rentalId
+        }
     }
 
     // Retained for compatibility with existing code.

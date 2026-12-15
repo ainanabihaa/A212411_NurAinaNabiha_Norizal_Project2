@@ -33,7 +33,15 @@ fun RentalDetailScreen(
     onNearbyFacilitiesClick: (Int) -> Unit
 ) {
 
-    val rental = viewModel.getRental(rentalId)
+    val availableRental = viewModel.getRental(rentalId)
+
+    val savedRental = viewModel.getSavedRentalModel(rentalId)
+
+    val rental = availableRental ?: savedRental
+
+    val isCachedRental =
+        availableRental == null ||
+                !viewModel.isRentalDataServerConfirmed
 
     // RENTAL NOT FOUND
     if (rental == null) {
@@ -84,6 +92,35 @@ fun RentalDetailScreen(
             onClick = onBackClick
         ) {
             Text("← Back")
+        }
+
+        if (isCachedRental) {
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor =
+                        MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+
+                    Text(
+                        text = "Cached Rental Information",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+
+                    Text(
+                        text = "You are viewing cached or unconfirmed information " +
+                                "Rental details and availability may have changed.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
         }
 
         // RENTAL IMAGE
@@ -140,10 +177,11 @@ fun RentalDetailScreen(
                 onNearbyFacilitiesClick(rental.id)
             },
 
-            enabled = DistanceUtils.isValidLocation(
-                rental.latitude,
-                rental.longitude
-            ),
+            enabled = !isCachedRental &&
+                    DistanceUtils.isValidLocation(
+                        rental.latitude,
+                        rental.longitude
+                    ),
 
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -313,12 +351,16 @@ fun RentalDetailScreen(
                         )
 
                         Text(
-                            text = if (
-                                room.occupantUsernames.isEmpty()
-                            ) {
-                                "No occupants yet."
-                            } else {
-                                room.occupantUsernames.joinToString(", ")
+                            text = when {
+
+                                isCachedRental ->
+                                    "Individual occupant details are not cached."
+
+                                room.occupantUsernames.isEmpty() ->
+                                    "Occupant names are not available."
+
+                                else ->
+                                    room.occupantUsernames.joinToString(", ")
                             }
                         )
                     }
@@ -358,6 +400,7 @@ fun RentalDetailScreen(
                     onChatClick(rental.id)
                 }
             },
+            enabled = !isCachedRental,
             modifier = Modifier.fillMaxWidth()
         ) {
 
