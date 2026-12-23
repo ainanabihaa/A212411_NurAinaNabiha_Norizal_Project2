@@ -4,24 +4,64 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // =====================================
+    // SHARED HELPERS
+    // =====================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function exactFields(data, fields) {
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields);
+    }
+
+    function validText(value) {
+      return value is string
+        && value.size() > 0
+        && value.size() <= 2000
+        && value.matches('.*\\S.*');
+    }
+
+    function rentalPath(id) {
+      return /databases/$(database)/documents/rentals/$(id);
+    }
+
+    function invitationPath(id) {
+      return /databases/$(database)/documents/invitations/$(id);
+    }
+
+    function tenancyPath(uid) {
+      return /databases/$(database)/documents/tenancies/$(uid);
+    }
+
+    function conversationPath(id) {
+      return /databases/$(database)/documents/conversations/$(id);
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function leaveRequestPath(uid) {
+      return /databases/$(database)/documents/leaveRequests/$(uid);
+    }
+
+    // =====================================
     // USER PROFILES
     // =====================================
 
     match /users/{userId} {
 
       function isOwner() {
-        return request.auth != null
+        return signedIn()
           && request.auth.uid == userId;
       }
 
       allow read: if isOwner();
 
       allow create: if isOwner()
-        && request.resource.data.keys().hasAll([
-          'uid', 'username', 'email',
-          'tenantPreference', 'createdAt'
-        ])
-        && request.resource.data.keys().hasOnly([
+        && exactFields(request.resource.data, [
           'uid', 'username', 'email',
           'tenantPreference', 'createdAt'
         ])
@@ -39,64 +79,358 @@ service cloud.firestore {
     }
 
     // =====================================
+    // ROOM VALIDATION
+    // =====================================
+
+    function validNewRoom(room) {
+      return room is map
+        && exactFields(room, [
+          'id', 'name', 'capacity',
+          'occupantUids', 'occupiedCount'
+        ])
+        && room.id is int
+        && room.id > 0
+        && room.name is string
+        && room.name.size() > 0
+        && room.name.size() <= 50
+        && room.capacity is int
+        && room.capacity >= 1
+        && room.capacity <= 20
+        && room.occupantUids == []
+        && room.occupiedCount == 0;
+    }
+
+    function validNewRooms(rooms) {
+      return rooms is list
+        && rooms.size() >= 1
+        && rooms.size() <= 10
+        && validNewRoom(rooms[0])
+        && (rooms.size() < 2 || validNewRoom(rooms[1]))
+        && (rooms.size() < 3 || validNewRoom(rooms[2]))
+        && (rooms.size() < 4 || validNewRoom(rooms[3]))
+        && (rooms.size() < 5 || validNewRoom(rooms[4]))
+        && (rooms.size() < 6 || validNewRoom(rooms[5]))
+        && (rooms.size() < 7 || validNewRoom(rooms[6]))
+        && (rooms.size() < 8 || validNewRoom(rooms[7]))
+        && (rooms.size() < 9 || validNewRoom(rooms[8]))
+        && (rooms.size() < 10 || validNewRoom(rooms[9]));
+    }
+
+    function availableRoomAt(rooms, index, invitation) {
+      return index < rooms.size()
+        && rooms[index].id == invitation.roomId
+        && rooms[index].name == invitation.roomName
+        && rooms[index].occupiedCount < rooms[index].capacity;
+    }
+
+    function hasAvailableRoom(rooms, invitation) {
+      return rooms is list
+        && rooms.size() <= 10
+        && (
+          availableRoomAt(rooms, 0, invitation)
+          || availableRoomAt(rooms, 1, invitation)
+          || availableRoomAt(rooms, 2, invitation)
+          || availableRoomAt(rooms, 3, invitation)
+          || availableRoomAt(rooms, 4, invitation)
+          || availableRoomAt(rooms, 5, invitation)
+          || availableRoomAt(rooms, 6, invitation)
+          || availableRoomAt(rooms, 7, invitation)
+          || availableRoomAt(rooms, 8, invitation)
+          || availableRoomAt(rooms, 9, invitation)
+        );
+    }
+
+    // =====================================
+    // ATOMIC OCCUPANCY VALIDATION
+    // =====================================
+
+    function unchangedRoomAt(oldRooms, newRooms, index, selected) {
+      return index >= oldRooms.size()
+        || index == selected
+        || oldRooms[index] == newRooms[index];
+    }
+
+    function validOccupantAddition(oldRoom, newRoom, tenancy) {
+      return oldRoom.id == tenancy.roomId
+        && newRoom.diff(oldRoom).affectedKeys().hasOnly([
+          'occupantUids', 'occupiedCount'
+        ])
+        && oldRoom.occupantUids is list
+        && oldRoom.occupiedCount is int
+        && oldRoom.occupiedCount == oldRoom.occupantUids.size()
+        && oldRoom.occupiedCount >= 0
+        && oldRoom.occupiedCount < oldRoom.capacity
+        && !(tenancy.tenantUid in oldRoom.occupantUids)
+        && newRoom.occupantUids ==
+          oldRoom.occupantUids.concat([tenancy.tenantUid])
+        && newRoom.occupiedCount ==
+          oldRoom.occupiedCount + 1
+        && newRoom.occupiedCount <= oldRoom.capacity;
+    }
+
+    function validRoomAddition(oldRooms, newRooms, tenancy) {
+      let index = tenancy.roomIndex;
+
+      return oldRooms is list
+        && newRooms is list
+        && oldRooms.size() >= 1
+        && oldRooms.size() <= 10
+        && newRooms.size() == oldRooms.size()
+        && index is int
+        && index >= 0
+        && index < oldRooms.size()
+        && validOccupantAddition(
+          oldRooms[index],
+          newRooms[index],
+          tenancy
+        )
+        && unchangedRoomAt(oldRooms, newRooms, 0, index)
+        && unchangedRoomAt(oldRooms, newRooms, 1, index)
+        && unchangedRoomAt(oldRooms, newRooms, 2, index)
+        && unchangedRoomAt(oldRooms, newRooms, 3, index)
+        && unchangedRoomAt(oldRooms, newRooms, 4, index)
+        && unchangedRoomAt(oldRooms, newRooms, 5, index)
+        && unchangedRoomAt(oldRooms, newRooms, 6, index)
+        && unchangedRoomAt(oldRooms, newRooms, 7, index)
+        && unchangedRoomAt(oldRooms, newRooms, 8, index)
+        && unchangedRoomAt(oldRooms, newRooms, 9, index);
+    }
+
+    function validRentalOccupancyChange(oldData, newData, tenancy) {
+      return oldData.isDemo == false
+        && oldData.ownerUid == tenancy.ownerUid
+        && oldData.id == tenancy.rentalId
+        && newData.diff(oldData).affectedKeys().hasOnly([
+          'rooms'
+        ])
+        && validRoomAddition(
+          oldData.rooms,
+          newData.rooms,
+          tenancy
+        );
+    }
+
+    // =====================================
+    // ACCEPTANCE TRANSACTION VALIDATION
+    // =====================================
+
+    function validAcceptance(tenancy) {
+      let before = get(
+        invitationPath(tenancy.invitationId)
+      ).data;
+
+      let after = getAfter(
+        invitationPath(tenancy.invitationId)
+      ).data;
+
+      let oldRental = get(
+        rentalPath(tenancy.rentalId)
+      ).data;
+
+      let newRental = getAfter(
+        rentalPath(tenancy.rentalId)
+      ).data;
+
+      let profile = get(
+        userPath(tenancy.tenantUid)
+      ).data;
+
+      return signedIn()
+        && exactFields(tenancy, [
+          'tenantUid', 'ownerUid', 'rentalId',
+          'roomId', 'roomIndex', 'invitationId',
+          'status', 'joinedAt'
+        ])
+        && tenancy.tenantUid == request.auth.uid
+        && tenancy.ownerUid != tenancy.tenantUid
+        && tenancy.status == 'ACTIVE'
+        && tenancy.joinedAt == request.time
+        && !exists(tenancyPath(tenancy.tenantUid))
+        && before.status == 'PENDING'
+        && before.id == tenancy.invitationId
+        && before.tenantUid == tenancy.tenantUid
+        && before.ownerUid == tenancy.ownerUid
+        && before.rentalId == tenancy.rentalId
+        && before.roomId == tenancy.roomId
+        && after.status == 'ACCEPTED'
+        && after.respondedAt == request.time
+        && after.diff(before).affectedKeys().hasOnly([
+          'status', 'respondedAt'
+        ])
+        && (
+          oldRental.tenantPreference == 'Not Specified'
+          || oldRental.tenantPreference == profile.tenantPreference
+        )
+        && validRentalOccupancyChange(
+          oldRental,
+          newRental,
+          tenancy
+        );
+    }
+
+    // =====================================
+    // ATOMIC OCCUPANT REMOVAL
+    // =====================================
+
+    function validOccupantRemoval(oldRoom, newRoom, tenancy) {
+      return oldRoom.id == tenancy.roomId
+        && newRoom.diff(oldRoom).affectedKeys().hasOnly([
+          'occupantUids', 'occupiedCount'
+        ])
+        && oldRoom.occupantUids is list
+        && oldRoom.occupiedCount is int
+        && oldRoom.occupiedCount == oldRoom.occupantUids.size()
+        && oldRoom.occupiedCount > 0
+        && tenancy.tenantUid in oldRoom.occupantUids
+        && newRoom.occupantUids ==
+          oldRoom.occupantUids.removeAll([tenancy.tenantUid])
+        && newRoom.occupiedCount ==
+          oldRoom.occupiedCount - 1
+        && newRoom.occupiedCount ==
+          newRoom.occupantUids.size();
+    }
+
+    function validRoomRemoval(oldRooms, newRooms, tenancy) {
+      let index = tenancy.roomIndex;
+
+      return oldRooms is list
+        && newRooms is list
+        && oldRooms.size() >= 1
+        && oldRooms.size() <= 10
+        && newRooms.size() == oldRooms.size()
+        && index is int
+        && index >= 0
+        && index < oldRooms.size()
+        && validOccupantRemoval(
+          oldRooms[index],
+          newRooms[index],
+          tenancy
+        )
+        && unchangedRoomAt(oldRooms, newRooms, 0, index)
+        && unchangedRoomAt(oldRooms, newRooms, 1, index)
+        && unchangedRoomAt(oldRooms, newRooms, 2, index)
+        && unchangedRoomAt(oldRooms, newRooms, 3, index)
+        && unchangedRoomAt(oldRooms, newRooms, 4, index)
+        && unchangedRoomAt(oldRooms, newRooms, 5, index)
+        && unchangedRoomAt(oldRooms, newRooms, 6, index)
+        && unchangedRoomAt(oldRooms, newRooms, 7, index)
+        && unchangedRoomAt(oldRooms, newRooms, 8, index)
+        && unchangedRoomAt(oldRooms, newRooms, 9, index);
+    }
+
+    // =====================================
+    // LEAVE APPROVAL TRANSACTION
+    // =====================================
+
+    function validLeaveApproval(tenantUid) {
+      let tenancy = get(
+        tenancyPath(tenantUid)
+      ).data;
+
+      let before = get(
+        leaveRequestPath(tenantUid)
+      ).data;
+
+      let after = getAfter(
+        leaveRequestPath(tenantUid)
+      ).data;
+
+      let oldInvitation = get(
+        invitationPath(tenancy.invitationId)
+      ).data;
+
+      let newInvitation = getAfter(
+        invitationPath(tenancy.invitationId)
+      ).data;
+
+      let oldRental = get(
+        rentalPath(tenancy.rentalId)
+      ).data;
+
+      let newRental = getAfter(
+        rentalPath(tenancy.rentalId)
+      ).data;
+
+      return signedIn()
+        && tenancy.status == 'ACTIVE'
+        && tenancy.tenantUid == tenantUid
+        && tenancy.ownerUid == request.auth.uid
+        && before.id == tenantUid
+        && before.tenancyId == tenantUid
+        && before.tenantUid == tenantUid
+        && before.ownerUid == tenancy.ownerUid
+        && before.rentalId == tenancy.rentalId
+        && before.roomId == tenancy.roomId
+        && before.invitationId == tenancy.invitationId
+        && before.status == 'PENDING'
+        && after.status == 'APPROVED'
+        && after.respondedAt == request.time
+        && after.diff(before).affectedKeys().hasOnly([
+          'status', 'respondedAt'
+        ])
+        && oldInvitation.status == 'ACCEPTED'
+        && oldInvitation.tenantUid == tenantUid
+        && oldInvitation.ownerUid == tenancy.ownerUid
+        && oldInvitation.rentalId == tenancy.rentalId
+        && oldInvitation.roomId == tenancy.roomId
+        && newInvitation.status == 'ENDED'
+        && newInvitation.respondedAt == request.time
+        && newInvitation.diff(oldInvitation).affectedKeys().hasOnly([
+          'status', 'respondedAt'
+        ])
+        && oldRental.id == tenancy.rentalId
+        && oldRental.ownerUid == request.auth.uid
+        && oldRental.isDemo == false
+        && newRental.lastLeaveRequestId == tenantUid
+        && newRental.diff(oldRental).affectedKeys().hasOnly([
+          'rooms', 'lastLeaveRequestId'
+        ])
+        && validRoomRemoval(
+          oldRental.rooms,
+          newRental.rooms,
+          tenancy
+        )
+        && !existsAfter(tenancyPath(tenantUid));
+    }
+
+    // =====================================
+    // SAFE RENTAL DELETION
+    // =====================================
+
+    function emptyRoomAt(rooms, index) {
+      return index >= rooms.size()
+        || (
+          rooms[index].occupiedCount == 0
+          && rooms[index].occupantUids == []
+        );
+    }
+
+    function allRoomsEmpty(rooms) {
+      return rooms is list
+        && rooms.size() <= 10
+        && emptyRoomAt(rooms, 0)
+        && emptyRoomAt(rooms, 1)
+        && emptyRoomAt(rooms, 2)
+        && emptyRoomAt(rooms, 3)
+        && emptyRoomAt(rooms, 4)
+        && emptyRoomAt(rooms, 5)
+        && emptyRoomAt(rooms, 6)
+        && emptyRoomAt(rooms, 7)
+        && emptyRoomAt(rooms, 8)
+        && emptyRoomAt(rooms, 9);
+    }
+
+    // =====================================
     // RENTAL LISTINGS
     // =====================================
 
     match /rentals/{rentalId} {
-
-      function signedIn() {
-        return request.auth != null;
-      }
 
       function isRentalOwner() {
         return signedIn()
           && resource.data.ownerUid == request.auth.uid
           && resource.data.isDemo == false;
       }
-
-      // Validate individual rooms
-      function validRoom(room) {
-        return room is map
-          && room.keys().hasAll([
-            'id', 'name', 'capacity',
-            'occupantUids', 'occupiedCount'
-          ])
-          && room.keys().hasOnly([
-            'id', 'name', 'capacity',
-            'occupantUids', 'occupiedCount'
-          ])
-          && room.id is int
-          && room.id > 0
-          && room.name is string
-          && room.name.size() > 0
-          && room.name.size() <= 50
-          && room.capacity is int
-          && room.capacity >= 1
-          && room.capacity <= 20
-          && room.occupantUids == []
-          && room.occupiedCount == 0;
-      }
-
-      // Validate rooms for newly published listings
-      function validNewRooms(rooms) {
-        return rooms is list
-          && rooms.size() >= 1
-          && rooms.size() <= 10
-          && validRoom(rooms[0])
-          && (rooms.size() < 2 || validRoom(rooms[1]))
-          && (rooms.size() < 3 || validRoom(rooms[2]))
-          && (rooms.size() < 4 || validRoom(rooms[3]))
-          && (rooms.size() < 5 || validRoom(rooms[4]))
-          && (rooms.size() < 6 || validRoom(rooms[5]))
-          && (rooms.size() < 7 || validRoom(rooms[6]))
-          && (rooms.size() < 8 || validRoom(rooms[7]))
-          && (rooms.size() < 9 || validRoom(rooms[8]))
-          && (rooms.size() < 10 || validRoom(rooms[9]));
-      }
-
-      // =====================================
-      // MANDATORY PROPERTY LOCATION
-      // =====================================
 
       function hasRequiredPropertyLocation(data) {
         return data.address is string
@@ -110,7 +444,6 @@ service cloud.firestore {
           && data.longitude <= 180;
       }
 
-      // Validate rental document
       function validRental() {
         let d = request.resource.data;
 
@@ -128,7 +461,8 @@ service cloud.firestore {
           'imageKey', 'bedrooms', 'bathrooms',
           'housemates', 'furnishing', 'wifi',
           'deposit', 'tenantPreference', 'rooms',
-          'address', 'latitude', 'longitude', 'createdAt'
+          'address', 'latitude', 'longitude', 'createdAt',
+          'lastLeaveRequestId'
         ])
         && d.id == rentalId
         && d.ownerUid == request.auth.uid
@@ -136,32 +470,610 @@ service cloud.firestore {
         && d.name is string
         && d.name.size() > 0
         && d.name.size() <= 150
-        && d.posterName == get(
-          /databases/$(database)/documents/users/$(request.auth.uid)
-        ).data.username
+        && d.posterName ==
+          get(userPath(request.auth.uid)).data.username
         && d.rentalPrice is string
         && d.rooms is list
-        && d.rooms.size() <= 50
+        && d.rooms.size() <= 10
         && hasRequiredPropertyLocation(d);
       }
 
-      // Guest users can browse public listings
+      function validTenantOccupancyUpdate() {
+        let tenancy = getAfter(
+          tenancyPath(request.auth.uid)
+        ).data;
+
+        return tenancy.rentalId == rentalId
+          && validAcceptance(tenancy);
+      }
+
+      // Public rental browsing
+
       allow read: if true;
 
-      // Registered users can publish their own listings
+      // Publish new listing
+
       allow create: if signedIn()
         && validRental()
         && validNewRooms(request.resource.data.rooms)
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && !('lastLeaveRequestId' in request.resource.data);
 
-      // Only owners can edit their listing details
+      // Owner edits listing details
+
       allow update: if isRentalOwner()
         && validRental()
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.rooms == resource.data.rooms;
+        && request.resource.data.createdAt ==
+          resource.data.createdAt
+        && request.resource.data.rooms ==
+          resource.data.rooms
+        && request.resource.data.get('lastLeaveRequestId', '') ==
+          resource.data.get('lastLeaveRequestId', '');
 
-      // Only owners can delete their listings
-      allow delete: if isRentalOwner();
+      // Tenant accepts invitation
+
+      allow update: if signedIn()
+        && validTenantOccupancyUpdate();
+
+      // Owner approves tenant leave request
+
+      allow update: if isRentalOwner()
+        && request.resource.data.lastLeaveRequestId is string
+        && get(
+          tenancyPath(request.resource.data.lastLeaveRequestId)
+        ).data.rentalId == rentalId
+        && get(
+      leaveRequestPath(request.resource.data.lastLeaveRequestId)
+           ).data.status == 'PENDING'
+        && getAfter(
+      leaveRequestPath(request.resource.data.lastLeaveRequestId)
+        ).data.status == 'APPROVED';
+
+      // Prevent deletion while tenants occupy rooms
+
+      allow delete: if isRentalOwner()
+        && allRoomsEmpty(resource.data.rooms);
+    }
+
+    // =====================================
+    // PRIVATE RENTAL CONVERSATIONS
+    // =====================================
+
+    match /conversations/{conversationId} {
+
+      function participant(data) {
+        return signedIn()
+          && request.auth.uid in data.participantUids;
+      }
+
+      function validConversation() {
+        let data = request.resource.data;
+
+        let rental = get(
+          rentalPath(data.rentalId)
+        ).data;
+
+        let profile = get(
+          userPath(request.auth.uid)
+        ).data;
+
+        return exactFields(data, [
+          'id',
+          'rentalId',
+          'rentalName',
+          'ownerUid',
+          'ownerName',
+          'tenantUid',
+          'tenantName',
+          'participantUids',
+          'lastMessage',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == conversationId
+        && data.tenantUid == request.auth.uid
+        && data.ownerUid != request.auth.uid
+        && data.ownerUid == rental.ownerUid
+        && rental.isDemo == false
+        && data.rentalName == rental.name
+        && data.ownerName == rental.posterName
+        && data.tenantName == profile.username
+        && data.participantUids == [
+          data.tenantUid,
+          data.ownerUid
+        ]
+        && validText(data.lastMessage)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+      }
+
+      allow get: if signedIn() && (
+        !exists(conversationPath(conversationId))
+        || participant(resource.data)
+      );
+
+      allow list: if participant(resource.data);
+
+      allow create: if signedIn()
+        && validConversation();
+
+      allow update: if participant(resource.data)
+        && request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'lastMessage',
+            'updatedAt'
+          ])
+        && validText(request.resource.data.lastMessage)
+        && request.resource.data.updatedAt == request.time;
+
+      // PARTICIPANT EMAIL SYNCHRONIZATION
+
+    allow update: if participant(resource.data)
+        && request.auth.uid == resource.data.ownerUid
+        && request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['ownerEmail'])
+        && request.resource.data.ownerEmail is string
+        && request.resource.data.ownerEmail == get(
+    userPath(request.auth.uid)
+  ).data.email;
+
+    allow update: if participant(resource.data)
+        && request.auth.uid == resource.data.tenantUid
+        && request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['tenantEmail'])
+        && request.resource.data.tenantEmail is string
+        && request.resource.data.tenantEmail == get(
+    userPath(request.auth.uid)
+  ).data.email;
+
+      allow delete: if false;
+
+// =====================================
+// PRIVATE CONVERSATION SETTINGS
+// =====================================
+
+match /participantStates/{userUid} {
+
+  function ownsParticipantState() {
+
+    return signedIn()
+      && request.auth.uid == userUid
+      && userUid in get(
+        conversationPath(conversationId)
+      ).data.participantUids;
+  }
+
+  function validParticipantState() {
+
+    let d = request.resource.data;
+
+    return d.keys().hasOnly([
+      'isStarred',
+      'archivedAt',
+      'lastReadAt'
+    ])
+
+    && (
+      !('isStarred' in d)
+      || d.isStarred is bool
+    )
+
+    && (
+      !('archivedAt' in d)
+      || d.archivedAt == null
+      || (
+        d.archivedAt is timestamp
+        && d.archivedAt <= request.time
+      )
+    )
+
+    && (
+      !('lastReadAt' in d)
+      || d.lastReadAt == null
+      || (
+        d.lastReadAt is timestamp
+        && d.lastReadAt <= request.time
+      )
+    );
+  }
+
+  allow get: if ownsParticipantState();
+
+  allow list: if false;
+
+  allow create: if ownsParticipantState()
+    && validParticipantState();
+
+  allow update: if ownsParticipantState()
+    && validParticipantState();
+
+  allow delete: if false;
+}
+
+
+      // =====================================
+      // INDIVIDUAL MESSAGES
+      // =====================================
+
+      match /messages/{messageId} {
+
+        function conversationParticipant() {
+          return signedIn()
+            && request.auth.uid in get(
+              conversationPath(conversationId)
+            ).data.participantUids;
+        }
+
+        function participantAfterWrite() {
+          return signedIn()
+            && request.auth.uid in getAfter(
+              conversationPath(conversationId)
+            ).data.participantUids;
+        }
+
+        allow read: if conversationParticipant();
+
+        allow create: if participantAfterWrite()
+          && exactFields(request.resource.data, [
+            'id',
+            'senderUid',
+            'text',
+            'createdAt'
+          ])
+          && request.resource.data.id == messageId
+          && request.resource.data.senderUid ==
+            request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // =====================================
+    // TENANT INVITATIONS
+    // =====================================
+
+    match /invitations/{invitationId} {
+
+      function invitationParticipant(data) {
+        return signedIn()
+          && (
+            data.ownerUid == request.auth.uid
+            || data.tenantUid == request.auth.uid
+          );
+      }
+
+      function conversationParticipant() {
+        return signedIn()
+          && request.auth.uid in get(
+            conversationPath(invitationId)
+          ).data.participantUids;
+      }
+
+      function validNewInvitation() {
+        let data = request.resource.data;
+
+        let conversation = get(
+          conversationPath(invitationId)
+        ).data;
+
+        let rental = get(
+          rentalPath(data.rentalId)
+        ).data;
+
+        return exactFields(data, [
+          'id',
+          'conversationId',
+          'rentalId',
+          'rentalName',
+          'roomId',
+          'roomName',
+          'ownerUid',
+          'ownerName',
+          'tenantUid',
+          'tenantName',
+          'status',
+          'createdAt',
+          'respondedAt'
+        ])
+        && data.id == invitationId
+        && data.conversationId == invitationId
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == conversation.ownerUid
+        && data.ownerUid == rental.ownerUid
+        && data.tenantUid == conversation.tenantUid
+        && data.tenantUid != data.ownerUid
+        && data.tenantName == conversation.tenantName
+        && data.rentalId == conversation.rentalId
+        && data.rentalName == rental.name
+        && data.ownerName == rental.posterName
+        && rental.isDemo == false
+        && data.roomId is int
+        && data.roomId > 0
+        && hasAvailableRoom(rental.rooms, data)
+        && data.status == 'PENDING'
+        && data.createdAt == request.time
+        && data.respondedAt == null;
+      }
+
+      function validStatusChange() {
+        return resource.data.status == 'PENDING'
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'respondedAt'
+            ])
+          && request.resource.data.respondedAt == request.time;
+      }
+
+      function validInvitationAcceptance() {
+        let tenancy = getAfter(
+          tenancyPath(request.auth.uid)
+        ).data;
+
+        return resource.data.tenantUid == request.auth.uid
+          && tenancy.invitationId == invitationId
+          && validAcceptance(tenancy);
+      }
+
+      // Read existing or not-yet-created invitation
+
+      allow get: if signedIn() && (
+        (
+          exists(invitationPath(invitationId))
+          && invitationParticipant(resource.data)
+        )
+        || (
+          !exists(invitationPath(invitationId))
+          && conversationParticipant()
+        )
+      );
+
+      allow list: if invitationParticipant(resource.data);
+
+      // Owner sends invitation
+
+      allow create: if signedIn()
+        && validNewInvitation();
+
+      // Owner resends declined, cancelled or ended invitation
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.status in [
+          'DECLINED',
+          'CANCELLED',
+          'ENDED'
+        ]
+        && validNewInvitation();
+
+      // Tenant declines invitation
+
+      allow update: if signedIn()
+        && resource.data.tenantUid == request.auth.uid
+        && validStatusChange()
+        && request.resource.data.status == 'DECLINED';
+
+      // Owner cancels invitation
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && validStatusChange()
+        && request.resource.data.status == 'CANCELLED';
+
+      // Tenant accepts invitation atomically
+
+      allow update: if signedIn()
+        && validStatusChange()
+        && request.resource.data.status == 'ACCEPTED'
+        && validInvitationAcceptance();
+
+      // End invitation through approved leave request
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.status == 'ACCEPTED'
+        && request.resource.data.status == 'ENDED'
+        && get(
+          tenancyPath(resource.data.tenantUid)
+        ).data.invitationId == invitationId
+        && get(
+          leaveRequestPath(resource.data.tenantUid)
+        ).data.status == 'PENDING'
+        && getAfter(
+          leaveRequestPath(resource.data.tenantUid)
+        ).data.status == 'APPROVED';
+
+      allow delete: if false;
+    }
+
+    // =====================================
+    // ACTIVE TENANCIES
+    // =====================================
+
+    match /tenancies/{tenantUid} {
+
+      // Tenant and related owner can read tenancy
+
+      allow get: if signedIn()
+        && (
+          request.auth.uid == tenantUid
+          || resource.data.ownerUid == request.auth.uid
+        );
+
+      allow list: if false;
+
+      // Create tenancy through invitation acceptance
+
+      allow create: if signedIn()
+        && request.auth.uid == tenantUid
+        && request.resource.data.tenantUid == tenantUid
+        && validAcceptance(request.resource.data);
+
+      allow update: if false;
+
+      // Delete tenancy through approved leave request
+
+      allow delete: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && get(leaveRequestPath(tenantUid)).data.status == 'PENDING'
+        && getAfter(leaveRequestPath(tenantUid)).data.status == 'APPROVED';
+    }
+
+    // =====================================
+    // TENANT LEAVE REQUESTS
+    // =====================================
+
+    match /leaveRequests/{requestId} {
+
+      function leaveParticipant(data) {
+        return signedIn()
+          && (
+            data.ownerUid == request.auth.uid
+            || data.tenantUid == request.auth.uid
+          );
+      }
+
+      function validNewLeaveRequest() {
+        let d = request.resource.data;
+
+        let tenancy = get(
+          tenancyPath(request.auth.uid)
+        ).data;
+
+        let rental = get(
+          rentalPath(d.rentalId)
+        ).data;
+
+        let invitation = get(
+          invitationPath(d.invitationId)
+        ).data;
+
+        let profile = get(
+          userPath(request.auth.uid)
+        ).data;
+
+        return exactFields(d, [
+          'id',
+          'tenancyId',
+          'invitationId',
+          'rentalId',
+          'rentalName',
+          'roomId',
+          'roomName',
+          'ownerUid',
+          'tenantUid',
+          'tenantName',
+          'reason',
+          'status',
+          'createdAt',
+          'respondedAt'
+        ])
+        && requestId == request.auth.uid
+        && d.id == requestId
+        && d.tenancyId == requestId
+        && d.tenantUid == request.auth.uid
+        && tenancy.tenantUid == request.auth.uid
+        && tenancy.status == 'ACTIVE'
+        && d.ownerUid == tenancy.ownerUid
+        && d.rentalId == tenancy.rentalId
+        && d.roomId == tenancy.roomId
+        && d.invitationId == tenancy.invitationId
+        && rental.ownerUid == d.ownerUid
+        && rental.isDemo == false
+        && d.rentalName == rental.name
+        && tenancy.roomIndex is int
+        && tenancy.roomIndex >= 0
+        && tenancy.roomIndex < rental.rooms.size()
+        && rental.rooms[tenancy.roomIndex].id == d.roomId
+        && rental.rooms[tenancy.roomIndex].name == d.roomName
+        && d.tenantUid in
+          rental.rooms[tenancy.roomIndex].occupantUids
+        && invitation.status == 'ACCEPTED'
+        && invitation.tenantUid == d.tenantUid
+        && invitation.ownerUid == d.ownerUid
+        && invitation.rentalId == d.rentalId
+        && invitation.roomId == d.roomId
+        && d.tenantName == profile.username
+        && validText(d.reason)
+        && d.reason.size() <= 500
+        && d.status == 'PENDING'
+        && d.createdAt == request.time
+        && d.respondedAt == null;
+      }
+
+      function validLeaveStatusChange() {
+        return resource.data.status == 'PENDING'
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'respondedAt'
+            ])
+          && request.resource.data.respondedAt == request.time;
+      }
+
+      // Read own or related leave request
+
+      allow get: if signedIn()
+        && (
+          request.auth.uid == requestId
+          || leaveParticipant(resource.data)
+        );
+
+      allow list: if leaveParticipant(resource.data);
+
+      // Tenant submits leave request
+
+      allow create: if signedIn()
+        && validNewLeaveRequest();
+
+      // Tenant submits another request after previous decision
+
+      allow update: if signedIn()
+        && resource.data.tenantUid == request.auth.uid
+        && resource.data.status in [
+          'APPROVED',
+          'REJECTED',
+          'CANCELLED'
+        ]
+        && validNewLeaveRequest();
+
+      // Tenant cancels pending request
+
+      allow update: if signedIn()
+        && resource.data.tenantUid == request.auth.uid
+        && validLeaveStatusChange()
+        && request.resource.data.status == 'CANCELLED';
+
+      // Owner rejects pending request
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && validLeaveStatusChange()
+        && request.resource.data.status == 'REJECTED';
+
+      // Owner approves leave request atomically
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && validLeaveStatusChange()
+        && request.resource.data.status == 'APPROVED'
+        && validLeaveApproval(requestId);
+
+      allow delete: if false;
     }
 
     // =====================================
