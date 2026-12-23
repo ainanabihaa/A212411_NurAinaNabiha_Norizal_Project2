@@ -29,6 +29,7 @@ import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateView
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.AppViewModelProvider
+import androidx.compose.ui.graphics.Color
 
 
 // =====================================
@@ -126,7 +127,11 @@ fun StayMateNavigation() {
                 currentRoute != Routes.CLOUD_CHAT &&
                 currentRoute != Routes.CHAT
             ) {
-                StayMateBottomBar(navController)
+                StayMateBottomBar(
+                    navController = navController,
+                    unreadCount =
+                        stayMateViewModel.unreadConversationCount
+                )
             }
         }
     ) { innerPadding ->
@@ -318,7 +323,6 @@ fun StayMateNavigation() {
             composable(Routes.MESSAGES) {
 
                 MessagesScreen(
-
                     viewModel = stayMateViewModel,
 
                     onLoginClick = {
@@ -346,6 +350,15 @@ fun StayMateNavigation() {
 
                         navController.navigate(
                             Routes.cloudChat(conversationId)
+                        ) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onRentalClick = { rentalId ->
+
+                        navController.navigate(
+                            Routes.rentalDetail(rentalId)
                         ) {
                             launchSingleTop = true
                         }
@@ -511,6 +524,14 @@ fun StayMateNavigation() {
 
                     onBackClick = {
                         navController.popBackStack()
+                    },
+
+                    onRentalClick = { rentalId ->
+                        navController.navigate(
+                            Routes.rentalDetail(rentalId)
+                        ) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -525,110 +546,161 @@ fun StayMateNavigation() {
 
 @Composable
 fun StayMateBottomBar(
-    navController: NavHostController
+    navController: NavHostController,
+    unreadCount: Int = 0
 ) {
 
     val items = listOf(
 
         NavigationItem(
-            Routes.HOME,
-            "Home",
-            Icons.Default.Home
+            route = Routes.HOME,
+            title = "Home",
+            icon = Icons.Default.Home
         ),
 
         NavigationItem(
-            Routes.WISHLIST,
-            "Wishlist",
-            Icons.Default.Favorite
+            route = Routes.WISHLIST,
+            title = "Wishlist",
+            icon = Icons.Default.Favorite
         ),
 
         NavigationItem(
-            Routes.MY_RENTAL,
-            "My Rental",
-            Icons.Default.House
+            route = Routes.MY_RENTAL,
+            title = "My Rental",
+            icon = Icons.Default.House
         ),
 
         NavigationItem(
-            Routes.MESSAGES,
-            "Messages",
-            Icons.Default.Message
+            route = Routes.MESSAGES,
+            title = "Messages",
+            icon = Icons.Default.Message
         ),
 
         NavigationItem(
-            Routes.PROFILE,
-            "Profile",
-            Icons.Default.Person
+            route = Routes.PROFILE,
+            title = "Profile",
+            icon = Icons.Default.Person
         )
     )
 
-    val backStackEntry by navController
-        .currentBackStackEntryAsState()
+    val navBackStackEntry by
+    navController.currentBackStackEntryAsState()
 
-    val currentRoute = backStackEntry
-        ?.destination
-        ?.route
+    val currentRoute =
+        navBackStackEntry?.destination?.route
 
-    // Navigation bar uses the application theme
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor =
+            MaterialTheme.colorScheme.surfaceContainer
     ) {
 
         items.forEach { item ->
 
             NavigationBarItem(
 
-                selected = currentRoute == item.route,
+                selected =
+                    currentRoute == item.route,
 
                 onClick = {
 
                     if (currentRoute != item.route) {
 
-                        navController.navigate(item.route) {
+                        navController.navigate(
+                            item.route
+                        ) {
 
                             popUpTo(
-                                navController.graph.startDestinationId
+                                navController.graph
+                                    .startDestinationId
                             ) {
                                 saveState = true
                             }
 
                             launchSingleTop = true
+
                             restoreState = false
                         }
                     }
                 },
 
                 icon = {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.title
-                    )
+
+                    if (
+                        item.route == Routes.MESSAGES &&
+                        unreadCount > 0
+                    ) {
+
+                        BadgedBox(
+
+                            badge = {
+
+                                Badge(
+                                    containerColor =
+                                        Color(0xFF2E9D65),
+
+                                    contentColor = Color.White
+                                ) {
+
+                                    Text(
+                                        text = if (
+                                            unreadCount > 99
+                                        ) {
+                                            "99+"
+                                        } else {
+                                            unreadCount.toString()
+                                        }
+                                    )
+                                }
+                            }
+                        ) {
+
+                            Icon(
+                                imageVector = item.icon,
+
+                                contentDescription =
+                                    "${item.title}, $unreadCount unread conversations"
+                            )
+                        }
+
+                    } else {
+
+                        Icon(
+                            imageVector = item.icon,
+
+                            contentDescription =
+                                item.title
+                        )
+                    }
                 },
 
                 label = {
+
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.bodySmall
+
+                        style =
+                            MaterialTheme.typography.bodySmall
                     )
                 },
 
-                // All bottom navigation colors from Theme.kt
-                colors = NavigationBarItemDefaults.colors(
+                colors =
+                    NavigationBarItemDefaults.colors(
 
-                    selectedIconColor =
-                        MaterialTheme.colorScheme.primary,
+                        selectedIconColor =
+                            MaterialTheme.colorScheme.primary,
 
-                    selectedTextColor =
-                        MaterialTheme.colorScheme.onSurface,
+                        selectedTextColor =
+                            MaterialTheme.colorScheme.onSurface,
 
-                    indicatorColor =
-                        MaterialTheme.colorScheme.primaryContainer,
+                        indicatorColor =
+                            MaterialTheme.colorScheme.primaryContainer,
 
-                    unselectedIconColor =
-                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedIconColor =
+                            MaterialTheme.colorScheme.onSurfaceVariant,
 
-                    unselectedTextColor =
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                        unselectedTextColor =
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                    )
             )
         }
     }

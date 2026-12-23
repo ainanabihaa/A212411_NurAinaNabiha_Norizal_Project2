@@ -48,6 +48,7 @@ import com.example.a212411_nurainanabiha_norizal_Project2.data.CloudInvitation
 import com.example.a212411_nurainanabiha_norizal_Project2.data.CloudTenancy
 import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.CloudLeaveRequestRepository
 import com.google.android.gms.tasks.Task
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.ConversationStateManager
 
 // Rental enquiry visible to the house representative
 data class OwnerRentalEnquiry(
@@ -70,6 +71,9 @@ class StayMateViewModel(
 
     private val cloudMessagingRepository =
         CloudMessagingRepository()
+
+    val conversationStateManager =
+        ConversationStateManager()
 
     private val cloudInvitationRepository =
         CloudInvitationRepository()
@@ -3365,6 +3369,123 @@ class StayMateViewModel(
 
     private var messagingSessionVersion = 0L
 
+    // =====================================
+// CONVERSATION MANAGEMENT
+// =====================================
+
+    val inboxConversations: List<CloudConversation>
+        get() = sortInboxConversations(
+            myCloudConversations.filter {
+                !conversationStateManager.isArchived(it.id)
+            }
+        )
+
+    val archivedConversations: List<CloudConversation>
+        get() = sortInboxConversations(
+            myCloudConversations.filter {
+                conversationStateManager.isArchived(it.id)
+            }
+        )
+
+    val unreadConversationCount: Int
+        get() = inboxConversations.count {
+            conversationStateManager.isUnread(it.id)
+        }
+
+    private fun sortInboxConversations(
+        conversations: List<CloudConversation>
+    ): List<CloudConversation> {
+
+        return conversations.sortedWith(
+
+            compareByDescending<CloudConversation> {
+                conversationStateManager.isStarred(it.id)
+            }.thenByDescending {
+                it.updatedAt?.seconds ?: 0L
+            }.thenByDescending {
+                it.updatedAt?.nanoseconds ?: 0
+            }
+        )
+    }
+
+    fun isConversationStarred(
+        conversationId: String
+    ): Boolean {
+
+        return conversationStateManager
+            .isStarred(conversationId)
+    }
+
+    fun isConversationUnread(
+        conversationId: String
+    ): Boolean {
+
+        return conversationStateManager
+            .isUnread(conversationId)
+    }
+
+    fun isConversationArchived(
+        conversationId: String
+    ): Boolean {
+
+        return conversationStateManager
+            .isArchived(conversationId)
+    }
+
+    fun toggleConversationStar(
+        conversationId: String
+    ) {
+
+        if (
+            myCloudConversations.none {
+                it.id == conversationId
+            }
+        ) return
+
+        conversationStateManager.toggleStar(
+            conversationId
+        )
+    }
+
+    fun archiveConversation(
+        conversationId: String
+    ) {
+
+        if (
+            myCloudConversations.none {
+                it.id == conversationId
+            }
+        ) return
+
+        conversationStateManager.archive(
+            conversationId
+        )
+    }
+
+    fun unarchiveConversation(
+        conversationId: String
+    ) {
+
+        if (
+            myCloudConversations.none {
+                it.id == conversationId
+            }
+        ) return
+
+        conversationStateManager.unarchive(
+            conversationId
+        )
+    }
+
+    fun getConversationRentalId(
+        conversation: CloudConversation
+    ): Int? {
+
+        return rentals.firstOrNull {
+            it.cloudId == conversation.rentalId
+        }?.id
+    }
+
 // Only expose conversations belonging to the current account.
 
     val myCloudConversations: List<CloudConversation>
@@ -3420,11 +3541,18 @@ class StayMateViewModel(
 
                             cloudConversations = conversations
 
+                            conversationStateManager.observe(
+                                uid = uid,
+                                conversations = conversations
+                            )
+
                             isMessagingLoading = false
                         }
                     }
 
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (
+                e: kotlinx.coroutines.CancellationException
+            ) {
 
                 throw e
 
@@ -3445,7 +3573,9 @@ class StayMateViewModel(
 // OBSERVE INDIVIDUAL CONVERSATION
 // =====================================
 
-    fun observeCloudMessages(conversationId: String) {
+    fun observeCloudMessages(
+        conversationId: String
+    ) {
 
         val uid = currentUserUid ?: return
 
@@ -3457,8 +3587,11 @@ class StayMateViewModel(
 
         activeConversationId = conversationId
 
-        isChatLoading = true
+        conversationStateManager.openConversation(
+            conversationId
+        )
 
+        isChatLoading = true
         chatError = ""
 
         messageJob = viewModelScope.launch {
@@ -3481,7 +3614,9 @@ class StayMateViewModel(
                         }
                     }
 
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (
+                e: kotlinx.coroutines.CancellationException
+            ) {
 
                 throw e
 
