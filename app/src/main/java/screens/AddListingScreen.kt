@@ -1,50 +1,54 @@
-
 package com.example.a212411_nurainanabiha_norizal_Project2.screens
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText13
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText18
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateMedium14
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold14
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold18
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold16
+import androidx.compose.ui.window.Dialog
+
+import com.example.a212411_nurainanabiha_norizal_Project2.R
 import com.example.a212411_nurainanabiha_norizal_Project2.data.Rental
 import com.example.a212411_nurainanabiha_norizal_Project2.data.Room
-import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
-import kotlinx.coroutines.launch
-import com.example.a212411_nurainanabiha_norizal_Project2.R
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
 import com.example.a212411_nurainanabiha_norizal_Project2.data.LocationPoint
 import com.example.a212411_nurainanabiha_norizal_Project2.data.DistanceUtils
 import com.example.a212411_nurainanabiha_norizal_Project2.data.CampusLocation
 import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.LocationRepository
-import kotlinx.coroutines.CancellationException
+import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.*
+import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
 
-// =====================================
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+
+// ============================================================
 // ADD LISTING SCREEN
-// =====================================
+// ============================================================
 
 @Composable
 fun AddListingScreen(
@@ -58,23 +62,13 @@ fun AddListingScreen(
         mutableStateOf(false)
     }
 
-    // =====================================
+    // ========================================================
     // FORM STATE
-    // =====================================
+    // ========================================================
 
-    var name by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var location by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    // PROPERTY LOCATION STATE
-
-    var locationMode by rememberSaveable {
-        mutableStateOf("manual")
-    }
+    var name by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
+    var locationMode by rememberSaveable { mutableStateOf("manual") }
 
     var selectedLatitude by rememberSaveable {
         mutableStateOf<Double?>(null)
@@ -96,13 +90,8 @@ fun AddListingScreen(
         mutableStateOf(false)
     }
 
-    var manualLatitude by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var manualLongitude by rememberSaveable {
-        mutableStateOf("")
-    }
+    var manualLatitude by rememberSaveable { mutableStateOf("") }
+    var manualLongitude by rememberSaveable { mutableStateOf("") }
 
     var showLocationConfirmation by remember {
         mutableStateOf(false)
@@ -116,17 +105,9 @@ fun AddListingScreen(
         mutableStateOf("")
     }
 
-    var price by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var deposit by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var bathrooms by rememberSaveable {
-        mutableStateOf("")
-    }
+    var price by rememberSaveable { mutableStateOf("") }
+    var deposit by rememberSaveable { mutableStateOf("") }
+    var bathrooms by rememberSaveable { mutableStateOf("") }
 
     var furnishing by rememberSaveable {
         mutableStateOf("Fully Furnished")
@@ -140,8 +121,6 @@ fun AddListingScreen(
         mutableStateOf("Female Only")
     }
 
-    // Each integer represents a room's capacity.
-    // Default: 1 room with capacity 2.
     var capacities by rememberSaveable {
         mutableStateOf(listOf(2))
     }
@@ -150,9 +129,7 @@ fun AddListingScreen(
         mutableStateOf(false)
     }
 
-    var publishError by remember {
-        mutableStateOf("")
-    }
+    var publishError by remember { mutableStateOf("") }
 
     var showDiscardConfirmation by remember {
         mutableStateOf(false)
@@ -167,9 +144,9 @@ fun AddListingScreen(
         }
     }
 
-    // =====================================
-    // PROPERTY GPS RETRIEVAL
-    // =====================================
+    // ========================================================
+    // PROPERTY LOCATION
+    // ========================================================
 
     val context = LocalContext.current
 
@@ -183,11 +160,10 @@ fun AddListingScreen(
 
         selectedLatitude = null
         selectedLongitude = null
-
         pendingPropertyLocation = null
         pendingPropertyAddress = ""
-
         propertyLocationError = ""
+
         isPropertyLocationLoading = true
 
         viewModel.clearGeocodingResults()
@@ -195,8 +171,6 @@ fun AddListingScreen(
         coroutineScope.launch {
 
             try {
-
-                // Retrieve current GPS coordinates
 
                 val detectedLocation =
                     propertyLocationRepository.getCurrentLocation()
@@ -208,7 +182,6 @@ fun AddListingScreen(
                         detectedLocation.longitude
                     )
                 ) {
-
                     propertyLocationError =
                         "Unable to detect property location."
 
@@ -217,17 +190,11 @@ fun AddListingScreen(
 
                 pendingPropertyLocation = detectedLocation
 
-                // Reverse geocoding
-
                 pendingPropertyAddress = try {
 
                     viewModel.resolvePropertyAddress(
-
-                        latitude =
-                            detectedLocation.latitude,
-
-                        longitude =
-                            detectedLocation.longitude
+                        latitude = detectedLocation.latitude,
+                        longitude = detectedLocation.longitude
                     )
 
                 } catch (e: CancellationException) {
@@ -276,15 +243,16 @@ fun AddListingScreen(
             }
         }
 
-    // =====================================
+    // ========================================================
     // VALIDATION
-    // =====================================
+    // ========================================================
 
     val monthlyPrice = price.toIntOrNull()
     val rentalDeposit = deposit.toIntOrNull()
     val bathroomCount = bathrooms.toIntOrNull()
 
     val invalidName = name.isBlank()
+
     val hasConfirmedPropertyLocation =
         DistanceUtils.isValidLocation(
             selectedLatitude,
@@ -292,8 +260,7 @@ fun AddListingScreen(
         )
 
     val invalidLocation =
-        location.isBlank() ||
-                !hasConfirmedPropertyLocation
+        location.isBlank() || !hasConfirmedPropertyLocation
 
     val invalidPrice =
         monthlyPrice == null || monthlyPrice <= 0
@@ -313,10 +280,15 @@ fun AddListingScreen(
                 capacities.isNotEmpty() &&
                 capacities.all { it in 1..6 }
 
+    val locationControlsEnabled =
+        !isPropertyLocationLoading &&
+                !viewModel.isGeocodingLoading &&
+                !isPublishing &&
+                !showLocationConfirmation
 
-    // =====================================
-// PROPERTY LOCATION CONFIRMATION
-// =====================================
+    // ========================================================
+    // LOCATION CONFIRMATION DIALOG
+    // ========================================================
 
     if (showLocationConfirmation) {
 
@@ -324,133 +296,39 @@ fun AddListingScreen(
 
         if (pendingLocation != null) {
 
-            AlertDialog(
-
-                onDismissRequest = {
-
+            ListingLocationDialog(
+                address = pendingPropertyAddress,
+                onAddressChange = {
+                    pendingPropertyAddress = it
+                },
+                latitude = pendingLocation.latitude,
+                longitude = pendingLocation.longitude,
+                accuracy = pendingLocation.accuracyMeters?.toInt(),
+                onDismiss = {
                     showLocationConfirmation = false
-
                     pendingPropertyLocation = null
                     pendingPropertyAddress = ""
                 },
+                onConfirm = {
 
-                title = {
-                    Text("Confirm Property Location")
-                },
+                    location = pendingPropertyAddress.trim()
+                    selectedLatitude = pendingLocation.latitude
+                    selectedLongitude = pendingLocation.longitude
 
-                text = {
+                    showLocationConfirmation = false
+                    pendingPropertyLocation = null
+                    pendingPropertyAddress = ""
+                    propertyLocationError = ""
 
-                    Column(
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(12.dp)
-
-                    ) {
-
-                        Text(
-                            "Please verify the property address and coordinates."
-                        )
-
-                        OutlinedTextField(
-
-                            value = pendingPropertyAddress,
-
-                            onValueChange = {
-                                pendingPropertyAddress = it
-                            },
-
-                            label = {
-                                Text("Property Address")
-                            },
-
-                            modifier = Modifier.fillMaxWidth(),
-
-                            minLines = 2
-                        )
-
-                        Text(
-                            "Latitude: ${pendingLocation.latitude}"
-                        )
-
-                        Text(
-                            "Longitude: ${pendingLocation.longitude}"
-                        )
-
-                        pendingLocation.accuracyMeters?.let {
-
-                            Text(
-                                "Estimated GPS accuracy: ${it.toInt()} m"
-                            )
-                        }
-
-                        Text(
-
-                            text =
-                                "Confirm only if these coordinates represent the actual rental property.",
-
-                            style = StayMateText12
-                        )
-                    }
-                },
-
-                confirmButton = {
-
-                    TextButton(
-
-                        onClick = {
-
-                            location =
-                                pendingPropertyAddress.trim()
-
-                            selectedLatitude =
-                                pendingLocation.latitude
-
-                            selectedLongitude =
-                                pendingLocation.longitude
-
-                            showLocationConfirmation = false
-
-                            pendingPropertyLocation = null
-                            pendingPropertyAddress = ""
-
-                            propertyLocationError = ""
-
-                            viewModel.clearGeocodingResults()
-                        },
-
-                        enabled =
-                            pendingPropertyAddress.isNotBlank()
-
-                    ) {
-
-                        Text("Confirm")
-                    }
-                },
-
-                dismissButton = {
-
-                    TextButton(
-
-                        onClick = {
-
-                            showLocationConfirmation = false
-
-                            pendingPropertyLocation = null
-                            pendingPropertyAddress = ""
-                        }
-
-                    ) {
-
-                        Text("Cancel")
-                    }
+                    viewModel.clearGeocodingResults()
                 }
             )
         }
     }
 
-    // =====================================
-    // DETECT UNSAVED CHANGES
-    // =====================================
+    // ========================================================
+    // UNSAVED CHANGES
+    // ========================================================
 
     val hasUnsavedChanges =
         selectedLatitude != null ||
@@ -465,8 +343,8 @@ fun AddListingScreen(
                 preference != "Female Only" ||
                 capacities != listOf(2)
 
-    // Both Back and Cancel use the same logic.
     val requestExit: () -> Unit = {
+
         if (hasUnsavedChanges) {
             showDiscardConfirmation = true
         } else {
@@ -474,848 +352,1327 @@ fun AddListingScreen(
         }
     }
 
-    // Handles Android system Back as well.
-    BackHandler(
-        enabled = !showDiscardConfirmation
-    ) {
+    BackHandler(enabled = !showDiscardConfirmation) {
         requestExit()
     }
 
-    // =====================================
-    // DISCARD CONFIRMATION DIALOG
-    // =====================================
-
     if (showDiscardConfirmation) {
 
-        AlertDialog(
-            onDismissRequest = {
+        ListingDiscardDialog(
+            title = "Discard Listing?",
+            description = "You have unsaved changes. Your listing information will not be saved if you leave.",
+            onDismiss = {
                 showDiscardConfirmation = false
             },
-            title = {
-                Text("Discard Listing?")
-            },
-            text = {
-                Text(
-                    "You have unsaved changes. " +
-                            "Are you sure you want to leave? " +
-                            "Your listing information will not be saved."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardConfirmation = false
-                        onCancelClick()
-                    }
-                ) {
-                    Text(
-                        text = "Discard",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardConfirmation = false
-                    }
-                ) {
-                    Text("Keep Editing")
-                }
+            onConfirm = {
+                showDiscardConfirmation = false
+                onCancelClick()
             }
         )
     }
 
-    // =====================================
-    // MAIN FORM
-    // =====================================
+    // ========================================================
+    // MAIN SCREEN
+    // ========================================================
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .imePadding()
     ) {
 
-        // =====================================
-        // BACK / CANCEL BUTTONS
-        // =====================================
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(
-                onClick = requestExit
-            ) {
-                Text(
-                    text = "Cancel",
-                    style = StayMateText15,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-        }
-
-
-        // =====================================
-        // HEADER
-        // =====================================
-
-        Text(
-            text = "Add Rental Listing",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Text(
-            text = "List your rental property and find " +
-                    "housemates among UKM students.",
-            style = StayMateText15,
-            color = MaterialTheme.colorScheme.secondary
-        )
-
-        HorizontalDivider()
-
-        // =====================================
-        // PROPERTY INFORMATION
-        // =====================================
-
-        ListingSectionTitle("Property Information")
-
-        OutlinedTextField(
-            value = name,
-            onValueChange = {
-                name = it
-                publishError = ""
-            },
-            label = {
-                Text("Property Name")
-            },
-            placeholder = {
-                Text("e.g. UKM Student House")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            isError = attemptedSubmit && invalidName,
-            supportingText = if (
-                attemptedSubmit && invalidName
-            ) {
-                {
-                    Text("Property name is required.")
-                }
-            } else null
-        )
-
-        // =====================================
-// PROPERTY LOCATION
-// =====================================
-
-        Text(
-            text = "Property Location",
-            style = StayMateSemiBold15
+        ListingFormHeader(
+            title = "Add Rental Listing",
+            onBackClick = requestExit
         )
 
         Column(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
 
-            CompactRadioOption(
-                label = "Enter address manually",
-                selected = locationMode == "manual",
-                onClick = {
+            // ================================================
+            // PROPERTY INFORMATION
+            // ================================================
 
-                    if (
-                        !isPropertyLocationLoading &&
-                        !viewModel.isGeocodingLoading &&
-                        !isPublishing &&
-                        !showLocationConfirmation &&
-                        locationMode != "manual"
-                    ) {
+            ListingFormSectionTitle("Property Information")
 
-                        locationMode = "manual"
-
-                        selectedLatitude = null
-                        selectedLongitude = null
-
-                        pendingPropertyLocation = null
-                        pendingPropertyAddress = ""
-
-                        propertyLocationError = ""
-
-                        viewModel.clearGeocodingResults()
-                    }
-                }
+            ListingFormField(
+                label = "Property Name",
+                value = name,
+                onValueChange = {
+                    name = it
+                    publishError = ""
+                },
+                placeholder = "e.g. UKM Student House",
+                isError = attemptedSubmit && invalidName,
+                errorMessage = "Property name is required."
             )
 
-            CompactRadioOption(
-                label = "Use current GPS location",
-                selected = locationMode == "gps",
-                onClick = {
+            HorizontalDivider()
 
-                    if (
-                        !isPropertyLocationLoading &&
-                        !viewModel.isGeocodingLoading &&
-                        !isPublishing &&
-                        !showLocationConfirmation &&
-                        locationMode != "gps"
-                    ) {
+            // ================================================
+            // PROPERTY LOCATION
+            // ================================================
 
-                        locationMode = "gps"
+            ListingFormSectionTitle("Property Location")
 
-                        selectedLatitude = null
-                        selectedLongitude = null
-
-                        pendingPropertyLocation = null
-                        pendingPropertyAddress = ""
-
-                        propertyLocationError = ""
-
-                        viewModel.clearGeocodingResults()
-                    }
-                }
-            )
-        }
-
-        OutlinedTextField(
-            value = location,
-
-            onValueChange = {
-
-                location = it
-
-                selectedLatitude = null
-                selectedLongitude = null
-
-                pendingPropertyLocation = null
-                pendingPropertyAddress = ""
-
-                propertyLocationError = ""
-                publishError = ""
-
-                viewModel.clearGeocodingResults()
-            },
-
-            label = {
-                Text("Property Address")
-            },
-
-            placeholder = {
-                Text("Enter full property address")
-            },
-
-            modifier = Modifier.fillMaxWidth(),
-
-            minLines = 2,
-            maxLines = 4,
-
-            enabled = !isPropertyLocationLoading &&
-                    !isPublishing &&
-                    !showLocationConfirmation,
-
-            isError = attemptedSubmit &&
-                    location.isBlank(),
-
-            supportingText = if (
-                attemptedSubmit && location.isBlank()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                {
-                    Text("Property address is required.")
-                }
-            } else null
-        )
 
-        if (locationMode == "manual") {
+                ListingFormOption(
+                    label = "Enter Address",
+                    icon = Icons.Default.LocationOn,
+                    selected = locationMode == "manual",
+                    enabled = locationControlsEnabled,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
 
-            // SEARCH ADDRESS BUTTON
+                        if (locationMode != "manual") {
 
-            OutlinedButton(
+                            locationMode = "manual"
 
-                onClick = {
+                            selectedLatitude = null
+                            selectedLongitude = null
+                            pendingPropertyLocation = null
+                            pendingPropertyAddress = ""
+                            propertyLocationError = ""
+
+                            viewModel.clearGeocodingResults()
+                        }
+                    }
+                )
+
+                ListingFormOption(
+                    label = "Use GPS",
+                    icon = Icons.Default.MyLocation,
+                    selected = locationMode == "gps",
+                    enabled = locationControlsEnabled,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+
+                        if (locationMode != "gps") {
+
+                            locationMode = "gps"
+
+                            selectedLatitude = null
+                            selectedLongitude = null
+                            pendingPropertyLocation = null
+                            pendingPropertyAddress = ""
+                            propertyLocationError = ""
+
+                            viewModel.clearGeocodingResults()
+                        }
+                    }
+                )
+            }
+
+            ListingFormField(
+                label = "Property Address",
+                value = location,
+                onValueChange = {
+
+                    location = it
 
                     selectedLatitude = null
                     selectedLongitude = null
-
+                    pendingPropertyLocation = null
+                    pendingPropertyAddress = ""
                     propertyLocationError = ""
+                    publishError = ""
 
-                    viewModel.searchPropertyAddress(
-                        address = location
-                    )
+                    viewModel.clearGeocodingResults()
                 },
-
-                modifier = Modifier.fillMaxWidth(),
-
-                enabled =
-                    location.isNotBlank() &&
-                            !viewModel.isGeocodingLoading &&
-                            !isPropertyLocationLoading &&
-                            !isPublishing &&
-                            !showLocationConfirmation
-
-            ) {
-
-                Text(
-
-                    text =
-                        if (viewModel.isGeocodingLoading) {
-                            "Searching Address..."
-                        } else {
-                            "Search Address"
-                        }
-                )
-            }
-
-
-            // LOADING STATE
-
-            if (viewModel.isGeocodingLoading) {
-
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-
-            // SEARCH ERROR
-
-            if (viewModel.geocodingError.isNotBlank()) {
-
-                Text(
-
-                    text = viewModel.geocodingError,
-
-                    color = MaterialTheme.colorScheme.error,
-
-                    style = StayMateText12
-                )
-            }
-
-
-            // NO MATCHING ADDRESS
-
-            if (
-                viewModel.hasSearchedAddress &&
-                viewModel.geocodingResults.isEmpty()
-            ) {
-
-                Text(
-
-                    text =
-                        "No matching address found. Try a more specific address.",
-
-                    style = StayMateText12,
-
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-
-
-            // MATCHING ADDRESS RESULTS
-
-            if (viewModel.geocodingResults.isNotEmpty()) {
-
-                Text(
-
-                    text = "Matching Addresses",
-
-                    style = StayMateSemiBold15
-                )
-
-                viewModel.geocodingResults.forEach { result ->
-
-                    OutlinedButton(
-
-                        onClick = {
-
-                            val latitude =
-                                result.latitude?.toDoubleOrNull()
-
-                            val longitude =
-                                result.longitude?.toDoubleOrNull()
-
-                            if (
-                                latitude != null &&
-                                longitude != null &&
-                                DistanceUtils.isValidLocation(
-                                    latitude,
-                                    longitude
-                                )
-                            ) {
-
-                                pendingPropertyLocation =
-                                    LocationPoint(
-                                        latitude = latitude,
-                                        longitude = longitude
-                                    )
-
-                                pendingPropertyAddress =
-                                    result.displayName.orEmpty()
-
-                                showLocationConfirmation = true
-                            }
-                        },
-
-                        modifier = Modifier.fillMaxWidth(),
-
-                        enabled =
-                            !isPublishing &&
-                                    !isPropertyLocationLoading &&
-                                    !showLocationConfirmation
-
-                    ) {
-
-                        Text(
-
-                            text = result.displayName.orEmpty(),
-
-                            style = StayMateText12
-                        )
-                    }
-                }
-            }
-        } else {
-
-            Text(
-                text = "Please ensure you are currently at the rental property before using GPS.",
-                style = StayMateText13,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            OutlinedButton(
-
-                onClick = {
-
-                    if (
-                        propertyLocationRepository
-                            .hasFineLocationPermission()
-                    ) {
-
-                        detectPropertyLocation()
-
-                    } else {
-
-                        propertyPermissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
-                            )
-                        )
-                    }
-                },
-
+                placeholder = "Enter full property address",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4,
                 enabled =
                     !isPropertyLocationLoading &&
                             !isPublishing &&
-                            !viewModel.isGeocodingLoading &&
                             !showLocationConfirmation,
+                isError = attemptedSubmit && location.isBlank(),
+                errorMessage = "Property address is required."
+            )
 
-                modifier = Modifier.fillMaxWidth()
+            // ================================================
+            // ADDRESS SEARCH
+            // ================================================
 
-            ) {
+            if (locationMode == "manual") {
+
+                Button(
+                    onClick = {
+
+                        selectedLatitude = null
+                        selectedLongitude = null
+                        propertyLocationError = ""
+
+                        viewModel.searchPropertyAddress(
+                            address = location
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp),
+                    enabled =
+                        location.isNotBlank() &&
+                                locationControlsEnabled,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+
+                    Spacer(Modifier.width(6.dp))
+
+                    Text(
+                        text = if (viewModel.isGeocodingLoading) {
+                            "Searching Address..."
+                        } else {
+                            "Search Address"
+                        },
+                        style = StayMateSemiBold14
+                    )
+                }
+
+                if (viewModel.isGeocodingLoading) {
+
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (viewModel.geocodingError.isNotBlank()) {
+
+                    ListingFormError(viewModel.geocodingError)
+                }
+
+                if (
+                    viewModel.hasSearchedAddress &&
+                    viewModel.geocodingResults.isEmpty()
+                ) {
+
+                    Text(
+                        text = "No matching address found. Try a more specific address.",
+                        style = StayMateText13,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+
+                if (viewModel.geocodingResults.isNotEmpty()) {
+
+                    Text(
+                        text = "Matching Addresses",
+                        style = StayMateSemiBold15,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    viewModel.geocodingResults.forEach { result ->
+
+                        OutlinedButton(
+                            onClick = {
+
+                                val latitude =
+                                    result.latitude?.toDoubleOrNull()
+
+                                val longitude =
+                                    result.longitude?.toDoubleOrNull()
+
+                                if (
+                                    latitude != null &&
+                                    longitude != null &&
+                                    DistanceUtils.isValidLocation(
+                                        latitude,
+                                        longitude
+                                    )
+                                ) {
+
+                                    pendingPropertyLocation =
+                                        LocationPoint(
+                                            latitude = latitude,
+                                            longitude = longitude
+                                        )
+
+                                    pendingPropertyAddress =
+                                        result.displayName.orEmpty()
+
+                                    showLocationConfirmation = true
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled =
+                                !isPublishing &&
+                                        !isPropertyLocationLoading &&
+                                        !showLocationConfirmation,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
+
+                            Text(
+                                text = result.displayName.orEmpty(),
+                                style = StayMateText13
+                            )
+                        }
+                    }
+                }
+
+            } else {
+
+                // ============================================
+                // GPS LOCATION
+                // ============================================
 
                 Text(
-                    text = when {
+                    text = "Please ensure you are currently at the rental property before using GPS.",
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.secondary
+                )
 
-                        isPropertyLocationLoading ->
-                            "Detecting Property Location..."
+                OutlinedButton(
+                    onClick = {
 
-                        hasConfirmedPropertyLocation ->
-                            "Detect Property Location Again"
+                        if (
+                            propertyLocationRepository
+                                .hasFineLocationPermission()
+                        ) {
 
-                        else ->
-                            "Detect Property Location"
+                            detectPropertyLocation()
+
+                        } else {
+
+                            propertyPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
                     },
+                    enabled = locationControlsEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
 
-                    style = StayMateSemiBold14
-                )
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+
+                    Spacer(Modifier.width(6.dp))
+
+                    Text(
+                        text = when {
+
+                            isPropertyLocationLoading ->
+                                "Detecting Property Location..."
+
+                            hasConfirmedPropertyLocation ->
+                                "Detect Property Location Again"
+
+                            else ->
+                                "Detect Property Location"
+                        },
+                        style = StayMateSemiBold14
+                    )
+                }
+
+                if (isPropertyLocationLoading) {
+
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
-            if (isPropertyLocationLoading) {
-
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            // ================================================
+            // CONFIRMED LOCATION
+            // ================================================
 
             if (hasConfirmedPropertyLocation) {
 
-                Text(
-                    text = "Property location confirmed",
-                    style = StayMateSemiBold14,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                TextButton(
-
-                    onClick = {
-                        selectedLatitude = null
-                        selectedLongitude = null
-                    },
-
-                    enabled = !isPublishing &&
-                            !isPropertyLocationLoading
-
-                ) {
-
-                    Text("Remove GPS Location")
-                }
-            }
-
-
-        }
-
-        if (
-            attemptedSubmit &&
-            !hasConfirmedPropertyLocation
-        ) {
-            Text(
-                text = "Please confirm the property location before publishing.",
-                color = MaterialTheme.colorScheme.error,
-                style = StayMateText12
-            )
-        }
-
-        if (propertyLocationError.isNotBlank()) {
-
-            Text(
-                text = propertyLocationError,
-                style = StayMateText13,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-
-        // =====================================
-        // MANUAL COORDINATES FALLBACK
-        // =====================================
-
-        TextButton(
-
-            onClick = {
-                showManualCoordinates =
-                    !showManualCoordinates
-            },
-
-            enabled =
-                !isPublishing &&
-                        !isPropertyLocationLoading &&
-                        !viewModel.isGeocodingLoading &&
-                        !showLocationConfirmation
-
-        ) {
-
-            Text(
-
-                text =
-                    if (showManualCoordinates) {
-                        "Hide Manual Coordinates"
-                    } else {
-                        "Enter Coordinates Manually"
-                    }
-            )
-        }
-
-        if (showManualCoordinates) {
-
-            Text(
-
-                text =
-                    "Use this option if address search or GPS is unavailable.",
-
-                style = StayMateText12
-            )
-
-            OutlinedTextField(
-
-                value = manualLatitude,
-
-                onValueChange = {
-                    manualLatitude = it
-                },
-
-                label = {
-                    Text("Latitude")
-                },
-
-                modifier = Modifier.fillMaxWidth(),
-
-                singleLine = true,
-
-                enabled = !isPublishing &&
-                        !isPropertyLocationLoading &&
-                        !showLocationConfirmation
-            )
-
-            OutlinedTextField(
-
-                value = manualLongitude,
-
-                onValueChange = {
-                    manualLongitude = it
-                },
-
-                label = {
-                    Text("Longitude")
-                },
-
-                modifier = Modifier.fillMaxWidth(),
-
-                singleLine = true,
-
-                enabled = !isPublishing &&
-                        !isPropertyLocationLoading &&
-                        !showLocationConfirmation
-            )
-
-            OutlinedButton(
-
-                onClick = {
-
-                    val latitude =
-                        manualLatitude.toDoubleOrNull()
-
-                    val longitude =
-                        manualLongitude.toDoubleOrNull()
-
-                    if (
-                        latitude != null &&
-                        longitude != null &&
-                        DistanceUtils.isValidLocation(
-                            latitude,
-                            longitude
-                        )
-                    ) {
-
-                        propertyLocationError = ""
-
-                        pendingPropertyLocation =
-                            LocationPoint(
-                                latitude = latitude,
-                                longitude = longitude
-                            )
-
-                        pendingPropertyAddress =
-                            location.trim()
-
-                        showLocationConfirmation = true
-
-                    } else {
-
-                        propertyLocationError =
-                            "Please enter valid latitude and longitude."
-                    }
-                },
-
-                modifier = Modifier.fillMaxWidth(),
-
-                enabled =
-                    location.isNotBlank() &&
-                            !isPublishing &&
-                            !isPropertyLocationLoading &&
-                            !viewModel.isGeocodingLoading &&
-                            !showLocationConfirmation
-
-            ) {
-
-                Text("Verify Coordinates")
-            }
-        }
-
-        // =====================================
-        // NEAREST UKM CAMPUS PREVIEW
-        // =====================================
-
-        val propertyLat = selectedLatitude
-        val propertyLng = selectedLongitude
-
-        if (
-            propertyLat != null &&
-            propertyLng != null &&
-            DistanceUtils.isValidLocation(
-                propertyLat,
-                propertyLng
-            )
-        ) {
-
-            val nearestCampus = CampusLocation.campuses
-
-                .map { campus ->
-
-                    val distance = DistanceUtils.distanceKm(
-                        fromLatitude = campus.latitude,
-                        fromLongitude = campus.longitude,
-                        toLatitude = propertyLat,
-                        toLongitude = propertyLng
-                    )
-
-                    campus to distance
-                }
-
-                .minByOrNull { it.second }
-
-            nearestCampus?.let { result ->
-
-                Card(
+                OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
-
-                    colors = CardDefaults.cardColors(
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.tertiary
+                    ),
+                    colors = CardDefaults.outlinedCardColors(
                         containerColor =
-                            MaterialTheme.colorScheme.primaryContainer
+                            MaterialTheme.colorScheme.tertiaryContainer
                     )
                 ) {
 
                     Column(
                         modifier = Modifier.padding(12.dp),
-
                         verticalArrangement =
-                            Arrangement.spacedBy(4.dp)
+                            Arrangement.spacedBy(6.dp)
                     ) {
 
-                        Text(
-                            text = "Nearest UKM Campus",
-                            style = StayMateSemiBold14
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement =
+                                Arrangement.spacedBy(6.dp)
+                        ) {
+
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(20.dp)
+                            )
+
+                            Text(
+                                text = "Property location confirmed",
+                                style = StayMateSemiBold14,
+                                color =
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
 
                         Text(
-                            text = result.first.name,
-                            style = StayMateSemiBold15,
-
-                            color = MaterialTheme
-                                .colorScheme.onPrimaryContainer
+                            text = location,
+                            style = StayMateText13,
+                            color =
+                                MaterialTheme.colorScheme.onTertiaryContainer
                         )
 
-                        Text(
-                            text = "${DistanceUtils.formatDistance(result.second)} from campus",
-                            style = StayMateText13
-                        )
+                        if (locationMode == "gps") {
+
+                            OutlinedButton(
+                                onClick = {
+                                    selectedLatitude = null
+                                    selectedLongitude = null
+                                },
+                                enabled =
+                                    !isPublishing &&
+                                            !isPropertyLocationLoading,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor =
+                                        MaterialTheme.colorScheme.error
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.error
+                                )
+                            ) {
+
+                                Text(
+                                    text = "Remove GPS Location",
+                                    style = StayMateSemiBold14
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-        } else {
+            if (
+                attemptedSubmit &&
+                !hasConfirmedPropertyLocation
+            ) {
+
+                ListingFormError(
+                    "Please confirm the property location before publishing."
+                )
+            }
+
+            if (propertyLocationError.isNotBlank()) {
+
+                ListingFormError(propertyLocationError)
+            }
+
+            // ================================================
+            // MANUAL COORDINATES
+            // ================================================
+
+            TextButton(
+                onClick = {
+                    showManualCoordinates = !showManualCoordinates
+                },
+                enabled = locationControlsEnabled,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    horizontal = 8.dp,
+                    vertical = 4.dp
+                )
+            ) {
+
+                Text(
+                    text = if (showManualCoordinates) {
+                        "Hide Manual Coordinates"
+                    } else {
+                        "Enter Coordinates Manually"
+                    },
+                    style = StayMateSemiBold14
+                )
+            }
+
+            if (showManualCoordinates) {
+
+                Text(
+                    text = "Use this option if address search or GPS is unavailable.",
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
+
+                    ListingFormField(
+                        label = "Latitude",
+                        value = manualLatitude,
+                        onValueChange = {
+                            manualLatitude = it
+                        },
+                        placeholder = "Latitude",
+                        modifier = Modifier.weight(1f),
+                        enabled =
+                            !isPublishing &&
+                                    !isPropertyLocationLoading &&
+                                    !showLocationConfirmation
+                    )
+
+                    ListingFormField(
+                        label = "Longitude",
+                        value = manualLongitude,
+                        onValueChange = {
+                            manualLongitude = it
+                        },
+                        placeholder = "Longitude",
+                        modifier = Modifier.weight(1f),
+                        enabled =
+                            !isPublishing &&
+                                    !isPropertyLocationLoading &&
+                                    !showLocationConfirmation
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+
+                        val latitude = manualLatitude.toDoubleOrNull()
+                        val longitude = manualLongitude.toDoubleOrNull()
+
+                        if (
+                            latitude != null &&
+                            longitude != null &&
+                            DistanceUtils.isValidLocation(
+                                latitude,
+                                longitude
+                            )
+                        ) {
+
+                            propertyLocationError = ""
+
+                            pendingPropertyLocation =
+                                LocationPoint(
+                                    latitude = latitude,
+                                    longitude = longitude
+                                )
+
+                            pendingPropertyAddress = location.trim()
+                            showLocationConfirmation = true
+
+                        } else {
+
+                            propertyLocationError =
+                                "Please enter valid latitude and longitude."
+                        }
+                    },
+                    enabled =
+                        location.isNotBlank() &&
+                                locationControlsEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+
+                    Text(
+                        text = "Verify Coordinates",
+                        style = StayMateSemiBold14
+                    )
+                }
+            }
+
+            // ================================================
+            // NEAREST CAMPUS PREVIEW
+            // ================================================
+
+            val propertyLat = selectedLatitude
+            val propertyLng = selectedLongitude
+
+            if (
+                propertyLat != null &&
+                propertyLng != null &&
+                DistanceUtils.isValidLocation(
+                    propertyLat,
+                    propertyLng
+                )
+            ) {
+
+                val nearestCampus =
+                    CampusLocation.campuses
+                        .map { campus ->
+
+                            val distance = DistanceUtils.distanceKm(
+                                fromLatitude = campus.latitude,
+                                fromLongitude = campus.longitude,
+                                toLatitude = propertyLat,
+                                toLongitude = propertyLng
+                            )
+
+                            campus to distance
+                        }
+                        .minByOrNull { it.second }
+
+                nearestCampus?.let { result ->
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color =
+                            MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement =
+                                Arrangement.spacedBy(10.dp)
+                        ) {
+
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+
+                            Column(
+                                verticalArrangement =
+                                    Arrangement.spacedBy(3.dp)
+                            ) {
+
+                                Text(
+                                    text = "Nearest UKM Campus",
+                                    style = StayMateText13,
+                                    color =
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+
+                                Text(
+                                    text = result.first.name,
+                                    style = StayMateBold18,
+                                    color =
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+
+                                Text(
+                                    text = "${DistanceUtils.formatDistance(result.second)} from campus",
+                                    style = StayMateSemiBold14,
+                                    color =
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+
+            } else {
+
+                Text(
+                    text = "Nearest UKM campus will be calculated when property coordinates are available.",
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
 
             Text(
-                text = "Nearest UKM campus will be calculated when property coordinates are available.",
+                text = "© OpenStreetMap contributors",
                 style = StayMateText12,
                 color = MaterialTheme.colorScheme.secondary
             )
+
+            HorizontalDivider()
+
+            // ================================================
+            // RENTAL DETAILS
+            // ================================================
+
+            ListingFormSectionTitle("Rental Details")
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+
+                ListingFormField(
+                    label = "Monthly Rent (RM)",
+                    value = price,
+                    onValueChange = { input ->
+                        price = input.filter { it.isDigit() }.take(8)
+                        publishError = ""
+                    },
+                    placeholder = "e.g. 250",
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                    isError = attemptedSubmit && invalidPrice,
+                    errorMessage = "Enter rent above RM0."
+                )
+
+                ListingFormField(
+                    label = "Deposit (RM)",
+                    value = deposit,
+                    onValueChange = { input ->
+                        deposit = input.filter { it.isDigit() }.take(8)
+                        publishError = ""
+                    },
+                    placeholder = "e.g. 500",
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                    isError = attemptedSubmit && invalidDeposit,
+                    errorMessage = "Enter a valid deposit."
+                )
+            }
+
+            ListingFormField(
+                label = "Number of Bathrooms",
+                value = bathrooms,
+                onValueChange = { input ->
+                    bathrooms = input.filter { it.isDigit() }.take(2)
+                    publishError = ""
+                },
+                placeholder = "e.g. 2",
+                keyboardType = KeyboardType.Number,
+                isError = attemptedSubmit && invalidBathrooms,
+                errorMessage = "Enter at least 1 bathroom."
+            )
+
+            HorizontalDivider()
+
+            // ================================================
+            // FACILITIES
+            // ================================================
+
+            ListingFormSectionTitle("Facilities")
+
+            ListingFacilitiesFields(
+                furnishing = furnishing,
+                onFurnishingChange = {
+                    furnishing = it
+                },
+                wifi = wifi,
+                onWifiChange = {
+                    wifi = it
+                },
+                enabled = !isPublishing
+            )
+
+            HorizontalDivider()
+
+            // ================================================
+            // TENANT PREFERENCE
+            // ================================================
+
+            ListingFormSectionTitle("Tenant Preference")
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement =
+                    Arrangement.spacedBy(8.dp)
+            ) {
+
+                ListingFormOption(
+                    label = "Male Only",
+                    selected = preference == "Male Only",
+                    modifier = Modifier.weight(1f),
+                    enabled = !isPublishing,
+                    onClick = {
+                        preference = "Male Only"
+                    }
+                )
+
+                ListingFormOption(
+                    label = "Female Only",
+                    selected = preference == "Female Only",
+                    modifier = Modifier.weight(1f),
+                    enabled = !isPublishing,
+                    onClick = {
+                        preference = "Female Only"
+                    }
+                )
+            }
+
+            HorizontalDivider()
+
+            // ================================================
+            // ROOM CONFIGURATION
+            // ================================================
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Text(
+                    text = "Room Configuration",
+                    style = StayMateBold18,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+
+                    Text(
+                        text = "${capacities.size} " +
+                                if (capacities.size == 1) "Room" else "Rooms",
+                        style = StayMateSemiBold13,
+                        color =
+                            MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(
+                            horizontal = 10.dp,
+                            vertical = 6.dp
+                        )
+                    )
+                }
+            }
+
+            Text(
+                text = "Set the maximum number of occupants for each room.",
+                style = StayMateText13,
+                color = MaterialTheme.colorScheme.secondary
+            )
+
+            // TOTAL CAPACITY
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
+                    Text(
+                        text = "Total Capacity",
+                        style = StayMateSemiBold15,
+                        color =
+                            MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Text(
+                        text = "${capacities.sum()} occupants",
+                        style = StayMateBold17,
+                        color =
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
+            // ROOM CARDS
+
+            capacities.forEachIndexed { index, capacity ->
+
+                ListingRoomCapacityCard(
+                    roomName = "Room ${index + 1}",
+                    capacity = capacity,
+                    enabled = !isPublishing,
+                    onDecrease = {
+
+                        if (capacity > 1) {
+
+                            capacities = capacities.toMutableList()
+                                .apply {
+                                    this[index] = capacity - 1
+                                }
+                        }
+                    },
+                    onIncrease = {
+
+                        if (capacity < 6) {
+
+                            capacities = capacities.toMutableList()
+                                .apply {
+                                    this[index] = capacity + 1
+                                }
+                        }
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement =
+                    Arrangement.spacedBy(8.dp)
+            ) {
+
+                OutlinedButton(
+                    onClick = {
+
+                        if (capacities.size > 1) {
+                            capacities = capacities.dropLast(1)
+                        }
+                    },
+                    enabled =
+                        capacities.size > 1 && !isPublishing,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+
+                    Text(
+                        text = "Remove Room",
+                        style = StayMateSemiBold12
+                    )
+                }
+
+                Button(
+                    onClick = {
+
+                        if (capacities.size < 8) {
+                            capacities = capacities + 2
+                        }
+                    },
+                    enabled =
+                        capacities.size < 8 && !isPublishing,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+
+                    Text(
+                        text = "+ Add Room",
+                        style = StayMateSemiBold14
+                    )
+                }
+            }
+
+            Text(
+                text = "Up to 8 rooms. Each room supports 1–6 occupants. Remove Room removes the last room.",
+                style = StayMateText13,
+                color = MaterialTheme.colorScheme.secondary
+            )
+
+            HorizontalDivider()
+
+            // ================================================
+            // PUBLISH ERROR
+            // ================================================
+
+            if (publishError.isNotBlank()) {
+
+                ListingFormError(publishError)
+            }
+
+            // ================================================
+            // PUBLISH LISTING
+            // ================================================
+
+            Button(
+                onClick = {
+
+                    attemptedSubmit = true
+                    publishError = ""
+
+                    when {
+
+                        viewModel.userName == "Guest" -> {
+
+                            publishError =
+                                "Please log in before publishing."
+                        }
+
+                        !formValid -> {
+
+                            publishError =
+                                "Please correct the highlighted fields."
+                        }
+
+                        else -> {
+
+                            val newRooms =
+                                capacities.mapIndexed { index, capacity ->
+
+                                    Room(
+                                        id = index + 1,
+                                        name = "Room ${index + 1}",
+                                        capacity = capacity
+                                    )
+                                }
+
+                            val newRental = Rental(
+                                id = 0,
+                                name = name.trim(),
+                                locationRange = location.trim(),
+                                rentalPrice = "RM$monthlyPrice/month",
+                                posterName = viewModel.userName,
+                                imageRes = R.drawable.vistabangiahmad,
+                                bedrooms = "${newRooms.size} Bedrooms",
+                                bathrooms = "$bathroomCount Bathrooms",
+                                housemates = "0 Housemates",
+                                furnishing = furnishing,
+                                wifi = wifi,
+                                deposit = "RM$rentalDeposit",
+                                rooms = newRooms,
+                                tenantPreference = preference,
+                                address = location.trim(),
+                                latitude = selectedLatitude,
+                                longitude = selectedLongitude
+                            )
+
+                            isPublishing = true
+
+                            coroutineScope.launch {
+
+                                try {
+
+                                    val added =
+                                        viewModel.addRental(newRental)
+
+                                    if (added) {
+
+                                        onListingAdded()
+
+                                    } else {
+
+                                        publishError =
+                                            "Unable to publish listing. Please check your information."
+                                    }
+
+                                } finally {
+
+                                    isPublishing = false
+                                }
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                enabled =
+                    locationControlsEnabled &&
+                            viewModel.databaseReady,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+
+                if (isPublishing) {
+
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    Spacer(Modifier.width(8.dp))
+                }
+
+                Text(
+                    text = if (isPublishing) {
+                        "Publishing..."
+                    } else {
+                        "Publish Listing"
+                    },
+                    style = StayMateSemiBold15
+                )
+            }
         }
+    }
+}
+
+
+// ============================================================
+// SHARED LISTING HEADER
+// ============================================================
+
+@Composable
+internal fun ListingFormHeader(
+    title: String,
+    onBackClick: () -> Unit,
+    enabled: Boolean = true
+) {
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest
+    ) {
+
+        Column {
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 4.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = 4.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement =
+                    Arrangement.spacedBy(6.dp)
+            ) {
+
+                IconButton(
+                    onClick = onBackClick,
+                    enabled = enabled
+                ) {
+
+                    Icon(
+                        imageVector = Icons.Default.ArrowBack,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Text(
+                    text = title,
+                    style = StayMateBold21,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        }
+    }
+}
+
+
+// ============================================================
+// SHARED SECTION HEADING
+// ============================================================
+
+@Composable
+internal fun ListingFormSectionTitle(
+    title: String
+) {
+
+    Text(
+        text = title,
+        style = StayMateBold18,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+}
+
+
+// ============================================================
+// SHARED INPUT FIELD
+// ============================================================
+
+@Composable
+internal fun ListingFormField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 4,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    isError: Boolean = false,
+    errorMessage: String = ""
+) {
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
 
         Text(
-
-            text = "© OpenStreetMap contributors",
-
-            style = StayMateText12,
-
-            color = MaterialTheme.colorScheme.secondary
-        )
-
-        HorizontalDivider()
-
-        // =====================================
-        // RENTAL DETAILS
-        // =====================================
-
-        ListingSectionTitle("Rental Details")
-
-        OutlinedTextField(
-            value = price,
-            onValueChange = { input ->
-                price = input.filter { it.isDigit() }.take(8)
-                publishError = ""
-            },
-            label = {
-                Text("Monthly Rent (RM)")
-            },
-            placeholder = {
-                Text("e.g. 250")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            ),
-            isError = attemptedSubmit && invalidPrice,
-            supportingText = if (
-                attemptedSubmit && invalidPrice
-            ) {
-                {
-                    Text("Enter a monthly rent greater than RM0.")
-                }
-            } else null
-        )
-
-        OutlinedTextField(
-            value = deposit,
-            onValueChange = { input ->
-                deposit = input.filter { it.isDigit() }.take(8)
-                publishError = ""
-            },
-            label = {
-                Text("Deposit (RM)")
-            },
-            placeholder = {
-                Text("e.g. 500")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            ),
-            isError = attemptedSubmit && invalidDeposit,
-            supportingText = if (
-                attemptedSubmit && invalidDeposit
-            ) {
-                {
-                    Text("Enter a valid deposit (RM0 or more).")
-                }
-            } else null
-        )
-
-        OutlinedTextField(
-            value = bathrooms,
-            onValueChange = { input ->
-                bathrooms = input.filter { it.isDigit() }.take(2)
-                publishError = ""
-            },
-            label = {
-                Text("Number of Bathrooms")
-            },
-            placeholder = {
-                Text("e.g. 2")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            ),
-            isError = attemptedSubmit && invalidBathrooms,
-            supportingText = if (
-                attemptedSubmit && invalidBathrooms
-            ) {
-                {
-                    Text("Enter at least 1 bathroom.")
-                }
-            } else null
-        )
-
-        HorizontalDivider()
-
-        // =====================================
-        // FACILITIES
-        // =====================================
-
-        ListingSectionTitle("Facilities")
-
-        Text(
-            text = "Furnishing",
+            text = label,
             style = StayMateSemiBold14,
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // Three options displayed vertically
-        // with compact spacing.
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = {
+
+                Text(
+                    text = placeholder,
+                    style = StayMateText15
+                )
+            },
+            textStyle = StayMateText15,
+            enabled = enabled,
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType
+            ),
+            shape = RoundedCornerShape(10.dp),
+            isError = isError,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor =
+                    MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor =
+                    MaterialTheme.colorScheme.outline,
+                focusedContainerColor =
+                    MaterialTheme.colorScheme.surfaceContainerLowest,
+                unfocusedContainerColor =
+                    MaterialTheme.colorScheme.surfaceContainerLowest
+            )
+        )
+
+        if (isError && errorMessage.isNotBlank()) {
+
+            Text(
+                text = errorMessage,
+                style = StayMateText12,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+
+// ============================================================
+// SHARED SELECTABLE OPTION
+// ============================================================
+
+@Composable
+internal fun ListingFormOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null
+) {
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
+        )
+    ) {
+
+        Row(
+            modifier = Modifier
+                .selectable(
+                    selected = selected,
+                    onClick = onClick,
+                    enabled = enabled,
+                    role = Role.RadioButton
+                )
+                .heightIn(min = 46.dp)
+                .padding(
+                    horizontal = 10.dp,
+                    vertical = 8.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement =
+                Arrangement.spacedBy(6.dp)
+        ) {
+
+            if (icon != null) {
+
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+
+            } else {
+
+                RadioButton(
+                    selected = selected,
+                    onClick = null,
+                    enabled = enabled
+                )
+            }
+
+            Text(
+                text = label,
+                style = if (selected) {
+                    StayMateSemiBold14
+                } else {
+                    StayMateMedium14
+                },
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+        }
+    }
+}
+
+
+// ============================================================
+// SHARED FACILITIES FIELDS
+// ============================================================
+
+@Composable
+internal fun ListingFacilitiesFields(
+    furnishing: String,
+    onFurnishingChange: (String) -> Unit,
+    wifi: String,
+    onWifiChange: (String) -> Unit,
+    enabled: Boolean
+) {
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+
+        Text(
+            text = "Furnishing",
+            style = StayMateSemiBold14
+        )
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+            modifier = Modifier.selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
 
             listOf(
@@ -1324,457 +1681,466 @@ fun AddListingScreen(
                 "Not Furnished"
             ).forEach { option ->
 
-                CompactRadioOption(
+                ListingFormOption(
                     label = option,
                     selected = furnishing == option,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        furnishing = option
+                        onFurnishingChange(option)
                     }
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(2.dp))
-
         Text(
             text = "Wi-Fi",
-            style = StayMateSemiBold14,
-            color = MaterialTheme.colorScheme.onSurface
+            style = StayMateSemiBold14
         )
 
-        // Compact horizontal options.
-
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
-            CompactRadioOption(
+            ListingFormOption(
                 label = "Available",
                 selected = wifi == "Available",
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
                 onClick = {
-                    wifi = "Available"
-                },
-                modifier = Modifier.weight(1f)
+                    onWifiChange("Available")
+                }
             )
 
-            CompactRadioOption(
+            ListingFormOption(
                 label = "Not Available",
                 selected = wifi == "Not Available",
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
                 onClick = {
-                    wifi = "Not Available"
-                },
-                modifier = Modifier.weight(1f)
+                    onWifiChange("Not Available")
+                }
             )
         }
+    }
+}
 
-        HorizontalDivider()
 
-        // =====================================
-        // TENANT PREFERENCE
-        // =====================================
+// ============================================================
+// ROOM CAPACITY CARD
+// ============================================================
 
-        ListingSectionTitle("Tenant Preference")
+@Composable
+private fun ListingRoomCapacityCard(
+    roomName: String,
+    capacity: Int,
+    enabled: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit
+) {
 
-        Text(
-            text = "Who can stay in this rental?",
-            style = StayMateMedium14,
-            color = MaterialTheme.colorScheme.onSurface
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant
+        ),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor =
+                MaterialTheme.colorScheme.surfaceContainerLowest
         )
+    ) {
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-
-            CompactRadioOption(
-                label = "Male Only",
-                selected = preference == "Male Only",
-                onClick = {
-                    preference = "Male Only"
-                },
-                modifier = Modifier.weight(1f)
-            )
-
-            CompactRadioOption(
-                label = "Female Only",
-                selected = preference == "Female Only",
-                onClick = {
-                    preference = "Female Only"
-                },
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        HorizontalDivider()
-
-        // =====================================
-        // ROOM CONFIGURATION
-        // =====================================
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement =
+                Arrangement.spacedBy(8.dp)
         ) {
 
-            Text(
-                text = "Room Configuration",
-                style = StayMateSemiBold18,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
 
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
+                Text(
+                    text = roomName,
+                    style = StayMateSemiBold16
+                )
+
+                Text(
+                    text = "Maximum occupants",
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            OutlinedButton(
+                onClick = onDecrease,
+                enabled = enabled && capacity > 1,
+                modifier = Modifier.size(44.dp),
+                contentPadding = PaddingValues(0.dp),
                 shape = RoundedCornerShape(8.dp)
             ) {
 
                 Text(
-                    text = "${capacities.size} " +
-                            if (capacities.size == 1) "Room" else "Rooms",
-                    style = StayMateSemiBold12,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(
-                        horizontal = 10.dp,
-                        vertical = 6.dp
-                    )
+                    text = "−",
+                    style = StayMateBold20
                 )
             }
-        }
 
-        Text(
-            text = "Set the maximum number of occupants " +
-                    "for each room.",
-            style = StayMateText13,
-            color = MaterialTheme.colorScheme.secondary
-        )
+            Text(
+                text = capacity.toString(),
+                style = StayMateBold18
+            )
 
-        // =====================================
-        // ROOM CAPACITY STEPPERS
-        // =====================================
-
-        capacities.forEachIndexed { index, capacity ->
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
+            Button(
+                onClick = onIncrease,
+                enabled = enabled && capacity < 6,
+                modifier = Modifier.size(44.dp),
+                contentPadding = PaddingValues(0.dp),
+                shape = RoundedCornerShape(8.dp)
             ) {
 
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-
-                    Text(
-                        text = "Room ${index + 1}",
-                        style = StayMateSemiBold15,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement =
-                            Arrangement.SpaceBetween
-                    ) {
-
-                        Text(
-                            text = "Maximum\nOccupants",
-                            style = StayMateText13,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement =
-                                Arrangement.spacedBy(8.dp)
-                        ) {
-
-                            OutlinedButton(
-                                onClick = {
-                                    capacities = capacities.toMutableList()
-                                        .apply {
-                                            this[index] = capacity - 1
-                                        }
-                                },
-                                enabled = capacity > 1,
-                                modifier = Modifier.size(
-                                    width = 40.dp,
-                                    height = 40.dp
-                                ),
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Text(
-                                    text = "−",
-                                    style = StayMateText18,
-                                )
-                            }
-
-                            Text(
-                                text = "$capacity",
-                                style = StayMateBold16,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.width(20.dp)
-                            )
-
-                            OutlinedButton(
-                                onClick = {
-                                    capacities = capacities.toMutableList()
-                                        .apply {
-                                            this[index] = capacity + 1
-                                        }
-                                },
-                                enabled = capacity < 6,
-                                modifier = Modifier.size(
-                                    width = 40.dp,
-                                    height = 40.dp
-                                ),
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Text(
-                                    text = "+",
-                                    style = StayMateText18,
-                                )
-                            }
-                        }
-                    }
-                }
+                Text(
+                    text = "+",
+                    style = StayMateBold20
+                )
             }
         }
+    }
+}
 
-        // =====================================
-        // ADD / REMOVE ROOM
-        // =====================================
+
+// ============================================================
+// SHARED ERROR MESSAGE
+// ============================================================
+
+@Composable
+internal fun ListingFormError(
+    message: String
+) {
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.errorContainer
+    ) {
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
-            OutlinedButton(
-                onClick = {
-                    if (capacities.size > 1) {
-                        capacities = capacities.dropLast(1)
-                    }
-                },
-                enabled = capacities.size > 1,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = "Remove Room",
-                    style = StayMateText12,
-                    maxLines = 1
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.size(18.dp)
+            )
 
-            Button(
-                onClick = {
-                    if (capacities.size < 8) {
-                        capacities = capacities + 2
-                    }
-                },
-                enabled = capacities.size < 8,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
-                Text(
-                    text = "+ Add Room",
-                    style = StayMateText12,
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = message,
+                style = StayMateText13,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
         }
+    }
+}
 
-        Text(
-            text = "You can add up to 8 rooms. " +
-                    "Each room supports 1–6 occupants. " +
-                    "Remove Room removes the last room.",
-            style = StayMateText12,
-            color = MaterialTheme.colorScheme.secondary
-        )
 
-        HorizontalDivider()
+// ============================================================
+// PROPERTY LOCATION CONFIRMATION DIALOG
+// ============================================================
 
-        // =====================================
-        // PUBLISH LISTING
-        // =====================================
+@Composable
+private fun ListingLocationDialog(
+    address: String,
+    onAddressChange: (String) -> Unit,
+    latitude: Double,
+    longitude: Double,
+    accuracy: Int?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
 
-        Button(
-            onClick = {
+    Dialog(
+        onDismissRequest = onDismiss
+    ) {
 
-                attemptedSubmit = true
-                publishError = ""
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest
+        ) {
 
-                when {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 580.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement =
+                    Arrangement.spacedBy(10.dp)
+            ) {
 
-                    viewModel.userName == "Guest" -> {
-                        publishError =
-                            "Please log in before publishing."
+                Surface(
+                    modifier = Modifier.size(46.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp)
+                        )
                     }
+                }
 
-                    !formValid -> {
-                        publishError =
-                            "Please correct the highlighted fields."
-                    }
+                Text(
+                    text = "Confirm Property Location",
+                    style = StayMateBold20,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
 
-                    else -> {
+                Text(
+                    text = "Please verify the property address and coordinates.",
+                    style = StayMateText15,
+                    color = MaterialTheme.colorScheme.secondary
+                )
 
-                        // Inputs have passed validation.
+                ListingFormField(
+                    label = "Property Address",
+                    value = address,
+                    onValueChange = onAddressChange,
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 5
+                )
 
-                        val newRooms = capacities.mapIndexed {
-                                index, capacity ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color =
+                        MaterialTheme.colorScheme.secondaryContainer
+                ) {
 
-                            Room(
-                                id = index + 1,
-                                name = "Room ${index + 1}",
-                                capacity = capacity
-                            )
-                        }
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
 
-                        val newRental = Rental(
-                            id = 0,
-                            name = name.trim(),
-                            locationRange = location.trim(),
-                            rentalPrice = "RM$monthlyPrice/month",
-                            posterName = viewModel.userName,
-
-                            // Demo image; image uploading
-                            // is not part of this prototype.
-                            imageRes = R.drawable.vistabangiahmad,
-
-                            bedrooms = "${newRooms.size} Bedrooms",
-                            bathrooms = "$bathroomCount Bathrooms",
-                            housemates = "0 Housemates",
-                            furnishing = furnishing,
-                            wifi = wifi,
-                            deposit = "RM$rentalDeposit",
-                            rooms = newRooms,
-                            tenantPreference = preference,
-
-                            // Property location information
-                            address = location.trim(),
-                            latitude = selectedLatitude,
-                            longitude = selectedLongitude
+                        ListingCoordinateRow(
+                            label = "Latitude",
+                            value = latitude.toString()
                         )
 
-                        isPublishing = true
+                        ListingCoordinateRow(
+                            label = "Longitude",
+                            value = longitude.toString()
+                        )
 
-                        coroutineScope.launch {
-                            try {
-                                val added = viewModel.addRental(newRental)
+                        if (accuracy != null) {
 
-                                if (added) {
-                                    onListingAdded()
-                                } else {
-                                    publishError =
-                                        "Unable to publish listing. " +
-                                                "Please check your information."
-                                }
-                            } finally {
-                                isPublishing = false
-                            }
+                            ListingCoordinateRow(
+                                label = "GPS Accuracy",
+                                value = "$accuracy m"
+                            )
                         }
                     }
                 }
-            },
 
-            modifier = Modifier.fillMaxWidth(),
+                Text(
+                    text = "Confirm only if these coordinates represent the actual rental property.",
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.secondary
+                )
 
-            enabled = !isPublishing &&
-                    !isPropertyLocationLoading &&
-                    !viewModel.isGeocodingLoading &&
-                    !showLocationConfirmation &&
-                    viewModel.databaseReady,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
 
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary
-            )
-        ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
 
-            Text(
-                text = if (isPublishing) "Publishing..." else "Publish Listing",
-                style = StayMateSemiBold15,
-            )
+                        Text(
+                            text = "Cancel",
+                            style = StayMateSemiBold14
+                        )
+                    }
+
+                    Button(
+                        onClick = onConfirm,
+                        enabled = address.isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+
+                        Text(
+                            text = "Confirm",
+                            style = StayMateSemiBold14
+                        )
+                    }
+                }
+            }
         }
+    }
+}
 
-        // =====================================
-        // PUBLISH FEEDBACK
-        // =====================================
 
-        if (publishError.isNotBlank()) {
+// ============================================================
+// COORDINATE INFORMATION ROW
+// ============================================================
 
-            Text(
-                text = publishError,
-                style = StayMateText13,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
+@Composable
+private fun ListingCoordinateRow(
+    label: String,
+    value: String
+) {
 
-        Spacer(
-            modifier = Modifier.height(16.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        Text(
+            text = label,
+            style = StayMateText13,
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+
+        Text(
+            text = value,
+            style = StayMateSemiBold14,
+            color = MaterialTheme.colorScheme.onSecondaryContainer
         )
     }
 }
 
 
-// =====================================
-// REUSABLE SECTION HEADING
-// =====================================
+// ============================================================
+// SHARED DISCARD CONFIRMATION DIALOG
+// ============================================================
 
 @Composable
-private fun ListingSectionTitle(
-    title: String
-) {
-    Text(
-        text = title,
-        style = StayMateSemiBold18,
-        color = MaterialTheme.colorScheme.onSurface
-    )
-}
-
-
-// =====================================
-// REUSABLE COMPACT RADIO BUTTON
-// =====================================
-
-@Composable
-private fun CompactRadioOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+internal fun ListingDiscardDialog(
+    title: String,
+    description: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
 ) {
 
-    Row(
-        modifier = modifier
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton
-            )
-            .heightIn(min = 44.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Dialog(
+        onDismissRequest = onDismiss
     ) {
 
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            modifier = Modifier.size(40.dp),
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MaterialTheme.colorScheme.primary
-            )
-        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest
+        ) {
 
-        Text(
-            text = label,
-            style = StayMateText13,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement =
+                    Arrangement.spacedBy(12.dp)
+            ) {
+
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = title,
+                    style = StayMateBold20
+                )
+
+                Text(
+                    text = description,
+                    style = StayMateText15,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
+
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = 8.dp,
+                            vertical = 10.dp
+                        ),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+
+                        Text(
+                            text = "Keep Editing",
+                            style = StayMateSemiBold13
+                        )
+                    }
+
+                    Button(
+                        onClick = onConfirm,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor =
+                                MaterialTheme.colorScheme.error,
+                            contentColor =
+                                MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+
+                        Text(
+                            text = "Discard",
+                            style = StayMateSemiBold14
+                        )
+                    }
+                }
+            }
+        }
     }
 }

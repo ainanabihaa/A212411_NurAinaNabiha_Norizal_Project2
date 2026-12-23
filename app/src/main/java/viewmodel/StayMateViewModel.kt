@@ -3526,6 +3526,8 @@ class StayMateViewModel(
         isMessagingLoading = true
         messagingError = ""
 
+        val attemptedEmailSync = mutableSetOf<String>()
+
         conversationJob = viewModelScope.launch {
 
             try {
@@ -3547,6 +3549,54 @@ class StayMateViewModel(
                             )
 
                             isMessagingLoading = false
+
+                            // =====================================
+                            // SYNCHRONIZE OWN EMAIL
+                            // =====================================
+
+                            val email =
+                                currentUserProfile?.email.orEmpty()
+
+                            if (email.isNotBlank()) {
+
+                                conversations.forEach { conversation ->
+
+                                    val storedEmail = when (uid) {
+
+                                        conversation.ownerUid ->
+                                            conversation.ownerEmail
+
+                                        conversation.tenantUid ->
+                                            conversation.tenantEmail
+
+                                        else -> null
+                                    }
+
+                                    if (
+                                        storedEmail != null &&
+                                        storedEmail != email &&
+                                        attemptedEmailSync.add(
+                                            conversation.id
+                                        )
+                                    ) {
+
+                                        cloudMessagingRepository
+                                            .synchronizeParticipantEmail(
+                                                conversation = conversation,
+                                                uid = uid,
+                                                email = email
+                                            )
+                                            .addOnFailureListener { error ->
+
+                                                android.util.Log.w(
+                                                    "StayMateEmail",
+                                                    "Unable to synchronize participant email.",
+                                                    error
+                                                )
+                                            }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -3569,9 +3619,41 @@ class StayMateViewModel(
         }
     }
 
+    // =====================================
+// GET CONVERSATION CONTACT EMAIL
 // =====================================
-// OBSERVE INDIVIDUAL CONVERSATION
-// =====================================
+
+    fun conversationContactEmail(
+        conversationId: String,
+        contactUid: String
+    ): String {
+
+        val uid = currentUserUid ?: return ""
+
+        if (authRepository.currentUser?.uid != uid) {
+            return ""
+        }
+
+        val conversation = myCloudConversations
+            .firstOrNull {
+                it.id == conversationId
+            } ?: return ""
+
+        return when (contactUid) {
+
+            conversation.ownerUid ->
+                conversation.ownerEmail
+
+            conversation.tenantUid ->
+                conversation.tenantEmail
+
+            else -> ""
+        }
+    }
+
+    // =====================================
+    // OBSERVE INDIVIDUAL CONVERSATION
+    // =====================================
 
     fun observeCloudMessages(
         conversationId: String

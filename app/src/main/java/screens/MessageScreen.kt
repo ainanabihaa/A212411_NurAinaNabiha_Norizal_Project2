@@ -1,874 +1,49 @@
-
 package com.example.a212411_nurainanabiha_norizal_Project2.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.LocalTextStyle
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateSemiBold
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText13
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateMedium13
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateMedium14
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold11
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold16
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold18
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold17
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold20
-import com.example.a212411_nurainanabiha_norizal_Project2.data.ChatMessage
-import com.example.a212411_nurainanabiha_norizal_Project2.data.MessageSender
-import com.example.a212411_nurainanabiha_norizal_Project2.data.QuickQuestion
-import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+
 import com.example.a212411_nurainanabiha_norizal_Project2.data.CloudConversation
 import com.example.a212411_nurainanabiha_norizal_Project2.data.CloudMessage
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-
-
-// =====================================
-// MESSAGES INBOX
-// =====================================
-
-@Composable
-private fun LegacyMessagesScreen(
-    viewModel: StayMateViewModel,
-    onChatClick: (Int) -> Unit,
-    onLoginClick: () -> Unit,
-    onExploreClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-
-        // =====================================
-        // PAGE HEADER
-        // =====================================
-
-        Text(
-            text = "Messages",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Text(
-            text = "Keep track of your rental " +
-                    "conversations and enquiries.",
-            style = StayMateText15,
-            color = MaterialTheme.colorScheme.secondary
-        )
-
-        // =====================================
-        // GUEST STATE
-        // =====================================
-
-        if (viewModel.userName == "Guest") {
-
-            MessageEmptyState(
-                title = "Login to View Messages",
-                description = "Log in to view your rental " +
-                        "conversations and enquiries.",
-                buttonLabel = "Go to Login",
-                onButtonClick = onLoginClick
-            )
-
-        } else {
-
-            // =====================================
-            // MY ENQUIRIES
-            // =====================================
-
-            Text(
-                text = "My Enquiries",
-                style = StayMateSemiBold18,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = "Your automated rental conversations.",
-                style = StayMateText13,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            val myConversationRentalIds =
-                viewModel.chatHistory.keys
-                    .filter { key ->
-                        key.first.equals(
-                            viewModel.userName,
-                            ignoreCase = true
-                        )
-                    }
-                    .map { key -> key.second }
-                    .distinct()
-
-            if (myConversationRentalIds.isEmpty()) {
-
-                // =====================================
-                // EMPTY MY ENQUIRIES
-                // =====================================
-
-                MessageEmptyState(
-                    title = "No Conversations Yet",
-                    description = "Have questions about a rental? " +
-                            "Explore listings and select a Quick " +
-                            "Question to get started.",
-                    buttonLabel = "Explore Rentals",
-                    onButtonClick = onExploreClick
-                )
-
-            } else {
-
-                myConversationRentalIds.forEach { rentalId ->
-
-                    val rental = viewModel.getRental(rentalId)
-
-                    if (rental != null) {
-
-                        val messages =
-                            viewModel.getMessages(rentalId)
-
-                        val lastQuestion = messages.lastOrNull {
-                            it.sender == MessageSender.STUDENT
-                        }?.text
-
-                        OutlinedCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.outlinedCardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                            )
-                        ) {
-
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement =
-                                    Arrangement.spacedBy(10.dp)
-                            ) {
-
-                                Text(
-                                    text = rental.name,
-                                    style = StayMateBold17,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-
-                                Text(
-                                    text = rental.locationRange,
-                                    style = StayMateText13,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-
-                                Text(
-                                    text = "Representative: " +
-                                            rental.posterName,
-                                    style = StayMateText13,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-
-                                HorizontalDivider()
-
-                                Text(
-                                    text = lastQuestion
-                                        ?: "No questions asked yet.",
-                                    style = StayMateText13,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
-                                Button(
-                                    onClick = {
-                                        onChatClick(rentalId)
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary
-                                    )
-                                ) {
-                                    Text(
-                                        text = "Open Conversation",
-                                        style = LocalTextStyle.current.stayMateSemiBold()
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // =====================================
-            // OWNER RENTAL ENQUIRIES
-            // =====================================
-
-            val managedRentals = viewModel.managedRentals
-
-            if (managedRentals.isNotEmpty()) {
-
-                HorizontalDivider()
-
-                Text(
-                    text = "Rental Enquiries",
-                    style = StayMateSemiBold18,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Text(
-                    text = "Owner View — See which students " +
-                            "have asked questions about your listings.",
-                    style = StayMateText13,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-
-                val ownerEnquiries =
-                    viewModel.getOwnerEnquiries()
-
-                if (ownerEnquiries.isEmpty()) {
-
-                    OutlinedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.outlinedCardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        )
-                    ) {
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment =
-                                Alignment.CenterHorizontally,
-                            verticalArrangement =
-                                Arrangement.spacedBy(8.dp)
-                        ) {
-
-                            Text(
-                                text = "No Rental Enquiries Yet",
-                                style = StayMateSemiBold16,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                            Text(
-                                text = "Students who ask Quick Questions " +
-                                        "about your listings will appear here.",
-                                style = StayMateText13,
-                                color = MaterialTheme.colorScheme.secondary,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-
-                } else {
-
-                    ownerEnquiries.forEach { enquiry ->
-
-                        key(
-                            enquiry.rentalId,
-                            enquiry.studentUsername
-                        ) {
-
-                            OwnerEnquiryCard(
-                                viewModel = viewModel,
-                                rentalId = enquiry.rentalId,
-                                studentUsername =
-                                    enquiry.studentUsername
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-// =====================================
-// REUSABLE EMPTY STATE
-// =====================================
-
-@Composable
-private fun MessageEmptyState(
-    title: String,
-    description: String,
-    buttonLabel: String,
-    onButtonClick: () -> Unit
-) {
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
-    ) {
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = 22.dp,
-                    vertical = 28.dp
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-
-            Icon(
-                imageVector = Icons.Default.Email,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
-                modifier = Modifier.size(56.dp)
-            )
-
-            Text(
-                text = title,
-                style = StayMateSemiBold18,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = description,
-                style = StayMateText15,
-                color = MaterialTheme.colorScheme.secondary,
-                textAlign = TextAlign.Center
-            )
-
-            Button(
-                onClick = onButtonClick,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
-                Text(
-                    text = buttonLabel,
-                    style = LocalTextStyle.current.stayMateSemiBold()
-                )
-            }
-        }
-    }
-}
-
-
-// =====================================
-// OWNER ENQUIRY CARD
-// READ-ONLY
-// =====================================
-
-@Composable
-private fun OwnerEnquiryCard(
-    viewModel: StayMateViewModel,
-    rentalId: Int,
-    studentUsername: String
-) {
-    val rental = viewModel.getRental(rentalId)
-        ?: return
-
-    var expanded by rememberSaveable(
-        rentalId,
-        studentUsername
-    ) {
-        mutableStateOf(false)
-    }
-
-    val messages =
-        viewModel.getOwnerEnquiryMessages(
-            rentalId = rentalId,
-            studentUsername = studentUsername
-        )
-
-    val questionCount = messages.count {
-        it.sender == MessageSender.STUDENT
-    }
-
-    val latestQuestion = messages.lastOrNull {
-        it.sender == MessageSender.STUDENT
-    }?.text
-
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        )
-    ) {
-
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-
-            // =====================================
-            // STUDENT NAME + QUESTION COUNT
-            // =====================================
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-
-                Text(
-                    text = studentUsername,
-                    style = StayMateBold17,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-
-                    Text(
-                        text = "$questionCount " +
-                                if (questionCount == 1) {
-                                    "Question"
-                                } else {
-                                    "Questions"
-                                },
-                        style = StayMateSemiBold12,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(
-                            horizontal = 9.dp,
-                            vertical = 6.dp
-                        )
-                    )
-                }
-            }
-
-            Text(
-                text = "Interested in: ${rental.name}",
-                style = StayMateMedium14,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = rental.locationRange,
-                style = StayMateText13,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            if (latestQuestion != null) {
-
-                Text(
-                    text = "Latest question",
-                    style = StayMateSemiBold12,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-
-                Text(
-                    text = latestQuestion,
-                    style = StayMateText13,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            OutlinedButton(
-                onClick = {
-                    expanded = !expanded
-                },
-                modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            ) {
-
-                Text(
-                    text = if (expanded) {
-                        "Hide Enquiry"
-                    } else {
-                        "View Enquiry"
-                    },
-                    color = MaterialTheme.colorScheme.primary,
-                    style = LocalTextStyle.current.stayMateSemiBold()
-                )
-            }
-
-            // =====================================
-            // EXPANDED READ-ONLY HISTORY
-            // =====================================
-
-            if (expanded) {
-
-                HorizontalDivider()
-
-                Text(
-                    text = "Conversation History",
-                    style = StayMateSemiBold15,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Text(
-                    text = "Read-only conversation. " +
-                            "Automated replies were sent to the student.",
-                    style = StayMateText13,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-
-                messages.forEachIndexed { index, message ->
-
-                    key(index) {
-
-                        RentalChatBubble(
-                            message = message,
-                            studentLabel = studentUsername
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-// =====================================
-// STUDENT CHAT CONVERSATION
-// =====================================
-
-@Composable
-private fun DemoChatConversationScreen(
-    rentalId: Int,
-    viewModel: StayMateViewModel,
-    onBackClick: () -> Unit
-) {
-    val rental = viewModel.getRental(rentalId)
-
-    // Opening a chat does not notify the owner.
-    // An owner enquiry is shown only after
-    // a student sends a Quick Question.
-
-    LaunchedEffect(
-        rentalId,
-        viewModel.userName
-    ) {
-        if (viewModel.userName != "Guest") {
-            viewModel.startConversation(rentalId)
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-
-        // =====================================
-        // BACK BUTTON
-        // =====================================
-
-        TextButton(
-            onClick = onBackClick,
-            contentPadding = PaddingValues(
-                horizontal = 0.dp,
-                vertical = 6.dp
-            )
-        ) {
-
-            Text(
-                text = "← Back",
-                style = StayMateText15,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        // =====================================
-        // INVALID RENTAL
-        // =====================================
-
-        if (rental == null) {
-
-            Text(
-                text = "Rental not found.",
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-        } else if (viewModel.userName == "Guest") {
-
-            // =====================================
-            // GUEST RESTRICTION
-            // =====================================
-
-            MessageEmptyState(
-                title = "Login to Ask About This Rental",
-                description = "Please log in before sending " +
-                        "rental enquiries.",
-                buttonLabel = "Back",
-                onButtonClick = onBackClick
-            )
-
-        } else {
-
-            // =====================================
-            // CHAT HEADER
-            // =====================================
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-
-                    Icon(
-                        imageVector = Icons.Default.Home,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(12.dp)
-                            .size(26.dp)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-
-                    Text(
-                        text = rental.name,
-                        style = StayMateBold20,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Text(
-                        text = "Representative: ${rental.posterName}",
-                        style = StayMateText13,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-
-                        Text(
-                            text = "Automated Enquiry",
-                            style = StayMateSemiBold11,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(
-                                horizontal = 8.dp,
-                                vertical = 5.dp
-                            )
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider()
-
-            Text(
-                text = "Select a Quick Question to learn " +
-                        "more about this rental.",
-                style = StayMateText13,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            // =====================================
-            // CHAT HISTORY
-            // =====================================
-
-            val messages = viewModel.getMessages(rentalId)
-
-            if (messages.isEmpty()) {
-
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.outlinedCardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
-                ) {
-
-                    Text(
-                        text = "No messages yet. Choose a question " +
-                                "below to start your enquiry.",
-                        style = StayMateText13,
-                        color = MaterialTheme.colorScheme.secondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp)
-                    )
-                }
-
-            } else {
-
-                messages.forEachIndexed { index, message ->
-
-                    key(index) {
-
-                        RentalChatBubble(
-                            message = message,
-                            studentLabel = "You"
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider()
-
-            // =====================================
-            // QUICK QUESTIONS
-            // =====================================
-
-            Text(
-                text = "Quick Questions",
-                style = StayMateSemiBold16,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            QuickQuestion.entries.forEach { question ->
-
-                OutlinedButton(
-                    onClick = {
-                        viewModel.sendQuickQuestion(
-                            rentalId = rentalId,
-                            question = question
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ),
-                    contentPadding = PaddingValues(
-                        horizontal = 14.dp,
-                        vertical = 12.dp
-                    )
-                ) {
-
-                    Text(
-                        text = question.questionText,
-                        style = StayMateMedium13,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            // =====================================
-            // READ-ONLY NOTICE
-            // =====================================
-
-            Text(
-                text = "This is an automated enquiry. " +
-                        "The house representative can view your " +
-                        "questions but cannot reply directly.",
-                style = StayMateText12,
-                color = MaterialTheme.colorScheme.secondary,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(
-                modifier = Modifier.height(16.dp)
-            )
-        }
-    }
-}
-
-
-// =====================================
-// REUSABLE CHAT BUBBLE
-// =====================================
-
-@Composable
-private fun RentalChatBubble(
-    message: ChatMessage,
-    studentLabel: String
-) {
-    val isStudent =
-        message.sender == MessageSender.STUDENT
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isStudent) {
-            Arrangement.End
-        } else {
-            Arrangement.Start
-        }
-    ) {
-
-        Card(
-            modifier = Modifier.fillMaxWidth(0.88f),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isStudent) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceDim
-                }
-            )
-        ) {
-
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-
-                Text(
-                    text = if (isStudent) {
-                        studentLabel
-                    } else {
-                        "Automated Reply"
-                    },
-                    style = StayMateSemiBold11,
-                    color = if (isStudent) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    }
-                )
-
-                Text(
-                    text = message.text,
-                    style = StayMateText13,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    }
-}
-
-// =====================================
-// REAL MESSAGING INBOX
-// =====================================
+import com.example.a212411_nurainanabiha_norizal_Project2.data.MessageSender
+import com.example.a212411_nurainanabiha_norizal_Project2.data.QuickQuestion
+import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.*
+import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
+
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+// ============================================================
+// MESSAGES SCREEN
+// ============================================================
 
 @Composable
 fun MessagesScreen(
@@ -879,7 +54,7 @@ fun MessagesScreen(
     onConversationClick: (String) -> Unit,
     onRentalClick: (Int) -> Unit
 ) {
-
+    val colors = MaterialTheme.colorScheme
     val uid = viewModel.currentUserUid
 
     var showArchived by rememberSaveable(uid) {
@@ -887,7 +62,6 @@ fun MessagesScreen(
     }
 
     LaunchedEffect(uid) {
-
         if (uid != null) {
             viewModel.observeCloudConversations()
         }
@@ -897,29 +71,35 @@ fun MessagesScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-
-        verticalArrangement =
-            Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-        Text(
-            text = "Messages",
-            style = MaterialTheme.typography.displaySmall
-        )
+        // PAGE HEADER
 
-        Text(
-            text = "Manage your rental conversations.",
-            style = StayMateText15,
-            color = MaterialTheme.colorScheme.secondary
-        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "Messages",
+                style = MaterialTheme.typography.displaySmall,
+                color = colors.onSurface
+            )
+
+            Text(
+                text = "Manage your rental conversations.",
+                style = StayMateText15,
+                color = colors.secondary
+            )
+        }
+
+        // GUEST STATE
 
         if (uid == null) {
-
             MessageEmptyState(
                 title = "Login to View Messages",
-                description =
-                    "Log in to access your conversations.",
+                description = "Log in to access your conversations.",
                 buttonLabel = "Go to Login",
                 onButtonClick = onLoginClick
             )
@@ -927,18 +107,21 @@ fun MessagesScreen(
             return@Column
         }
 
-        if (viewModel.isMessagingLoading) {
+        // LOADING STATE
 
+        if (viewModel.isMessagingLoading) {
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        if (viewModel.messagingError.isNotBlank()) {
+        // ERROR STATE
 
+        if (viewModel.messagingError.isNotBlank()) {
             Text(
                 text = viewModel.messagingError,
-                color = MaterialTheme.colorScheme.error
+                style = StayMateText15,
+                color = colors.error
             )
 
             OutlinedButton(
@@ -950,284 +133,220 @@ fun MessagesScreen(
             }
         }
 
-        if (
-            viewModel.conversationStateManager
-                .error.isNotBlank()
-        ) {
-
+        if (viewModel.conversationStateManager.error.isNotBlank()) {
             Text(
                 text = viewModel.conversationStateManager.error,
                 style = StayMateText13,
-                color = MaterialTheme.colorScheme.error
+                color = colors.error
             )
         }
 
-        val unreadCount =
-            viewModel.unreadConversationCount
+        // INBOX AND ARCHIVED TABS
 
-        val archivedCount =
-            viewModel.archivedConversations.size
+        val unreadCount = viewModel.unreadConversationCount
+        val archivedCount = viewModel.archivedConversations.size
 
-        Row(
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-
-            horizontalArrangement =
-                Arrangement.spacedBy(8.dp)
+            shape = RoundedCornerShape(12.dp),
+            color = colors.surfaceVariant
         ) {
+            Row(
+                modifier = Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                MessageTab(
+                    title = if (unreadCount > 0) {
+                        "Inbox ($unreadCount)"
+                    } else {
+                        "Inbox"
+                    },
+                    selected = !showArchived,
+                    onClick = {
+                        showArchived = false
+                    },
+                    modifier = Modifier.weight(1f)
+                )
 
-            FilterChip(
-                selected = !showArchived,
-
-                onClick = {
-                    showArchived = false
-                },
-
-                label = {
-
-                    Text(
-                        if (unreadCount > 0) {
-                            "Inbox ($unreadCount)"
-                        } else {
-                            "Inbox"
-                        }
-                    )
-                }
-            )
-
-            FilterChip(
-                selected = showArchived,
-
-                onClick = {
-                    showArchived = true
-                },
-
-                label = {
-                    Text("Archived ($archivedCount)")
-                }
-            )
+                MessageTab(
+                    title = "Archived ($archivedCount)",
+                    selected = showArchived,
+                    onClick = {
+                        showArchived = true
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
+
+        // ARCHIVED CONVERSATIONS
 
         if (showArchived) {
 
-            Text(
-                text = "Archived Conversations",
-                style = StayMateSemiBold18
+            MessageSectionHeading(
+                title = "Archived Conversations"
             )
 
             Text(
                 text = "Archived conversations return to your inbox when a new message arrives.",
-                style = StayMateText13,
-                color = MaterialTheme.colorScheme.secondary
+                style = StayMateText15,
+                color = colors.secondary
             )
 
-            if (
-                viewModel.archivedConversations.isEmpty()
-            ) {
-
+            if (viewModel.archivedConversations.isEmpty()) {
                 Text(
                     text = "No archived conversations.",
-                    style = StayMateText15
+                    style = StayMateText15,
+                    color = colors.secondary
                 )
-
             } else {
-
-                viewModel.archivedConversations
-                    .forEach { conversation ->
-
-                        key(conversation.id) {
-
-                            CloudConversationCard(
-                                conversation = conversation,
-                                currentUid = uid,
-                                viewModel = viewModel,
-
-                                onClick = {
-                                    onConversationClick(
-                                        conversation.id
-                                    )
-                                },
-
-                                onRentalClick = onRentalClick
-                            )
-                        }
+                viewModel.archivedConversations.forEach { conversation ->
+                    key(conversation.id) {
+                        CloudConversationCard(
+                            conversation = conversation,
+                            currentUid = uid,
+                            viewModel = viewModel,
+                            onClick = {
+                                onConversationClick(conversation.id)
+                            },
+                            onRentalClick = onRentalClick
+                        )
                     }
+                }
             }
 
             return@Column
         }
 
-        val conversations =
-            viewModel.inboxConversations
+        // CONVERSATION GROUPS
 
-        val starredConversations =
-            conversations.filter {
-                viewModel.isConversationStarred(it.id)
-            }
+        val conversations = viewModel.inboxConversations
 
-        val myEnquiries =
-            conversations.filter {
+        val starredConversations = conversations.filter {
+            viewModel.isConversationStarred(it.id)
+        }
 
-                it.tenantUid == uid &&
-                        !viewModel.isConversationStarred(it.id)
-            }
+        val myEnquiries = conversations.filter {
+            it.tenantUid == uid &&
+                    !viewModel.isConversationStarred(it.id)
+        }
 
-        val rentalEnquiries =
-            conversations.filter {
+        val rentalEnquiries = conversations.filter {
+            it.ownerUid == uid &&
+                    !viewModel.isConversationStarred(it.id)
+        }
 
-                it.ownerUid == uid &&
-                        !viewModel.isConversationStarred(it.id)
-            }
-
-        // =====================================
         // STARRED CONVERSATIONS
-        // =====================================
 
         if (starredConversations.isNotEmpty()) {
 
             Row(
-                verticalAlignment =
-                    Alignment.CenterVertically,
-
-                horizontalArrangement =
-                    Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-
                 Icon(
                     imageVector = Icons.Default.Star,
                     contentDescription = null,
-                    tint = Color(0xFFF4B400)
+                    tint = Color(0xFFF4B400),
+                    modifier = Modifier.size(20.dp)
                 )
 
-                Text(
-                    text = "Starred",
-                    style = StayMateSemiBold18
+                MessageSectionHeading(
+                    title = "Starred"
                 )
             }
 
             starredConversations.forEach { conversation ->
-
                 key(conversation.id) {
-
                     CloudConversationCard(
                         conversation = conversation,
                         currentUid = uid,
                         viewModel = viewModel,
-
                         onClick = {
-                            onConversationClick(
-                                conversation.id
-                            )
+                            onConversationClick(conversation.id)
                         },
-
                         onRentalClick = onRentalClick
                     )
                 }
             }
 
-            HorizontalDivider()
+            HorizontalDivider(
+                color = colors.outlineVariant
+            )
         }
 
-        // =====================================
         // MY ENQUIRIES
-        // =====================================
 
-        Text(
-            text = "My Enquiries",
-            style = StayMateSemiBold18
+        MessageSectionHeading(
+            title = "My Enquiries"
         )
 
         if (myEnquiries.isEmpty()) {
 
-            if (
-                starredConversations.none {
-                    it.tenantUid == uid
-                }
-            ) {
-
+            if (starredConversations.none { it.tenantUid == uid }) {
                 MessageEmptyState(
                     title = "No Conversations Yet",
-
-                    description =
-                        "Explore rentals and contact a representative.",
-
+                    description = "Explore rentals and contact a representative.",
                     buttonLabel = "Explore Rentals",
-
                     onButtonClick = onExploreClick
                 )
             } else {
-
                 Text(
                     text = "No other enquiries.",
-                    style = StayMateText13
+                    style = StayMateText15,
+                    color = colors.secondary
                 )
             }
 
         } else {
 
             myEnquiries.forEach { conversation ->
-
                 key(conversation.id) {
-
                     CloudConversationCard(
                         conversation = conversation,
                         currentUid = uid,
                         viewModel = viewModel,
-
                         onClick = {
-                            onConversationClick(
-                                conversation.id
-                            )
+                            onConversationClick(conversation.id)
                         },
-
                         onRentalClick = onRentalClick
                     )
                 }
             }
         }
 
-        // =====================================
         // RENTAL ENQUIRIES
-        // =====================================
 
         if (
             viewModel.managedRentals.isNotEmpty() ||
             rentalEnquiries.isNotEmpty() ||
-            starredConversations.any {
-                it.ownerUid == uid
-            }
+            starredConversations.any { it.ownerUid == uid }
         ) {
 
-            HorizontalDivider()
+            HorizontalDivider(
+                color = colors.outlineVariant
+            )
 
-            Text(
-                text = "Rental Enquiries",
-                style = StayMateSemiBold18
+            MessageSectionHeading(
+                title = "Rental Enquiries"
             )
 
             if (rentalEnquiries.isEmpty()) {
-
                 Text(
                     text = "No other rental enquiries.",
-                    style = StayMateText13
+                    style = StayMateText15,
+                    color = colors.secondary
                 )
-
             } else {
-
                 rentalEnquiries.forEach { conversation ->
-
                     key(conversation.id) {
-
                         CloudConversationCard(
                             conversation = conversation,
                             currentUid = uid,
                             viewModel = viewModel,
-
                             onClick = {
-                                onConversationClick(
-                                    conversation.id
-                                )
+                                onConversationClick(conversation.id)
                             },
-
                             onRentalClick = onRentalClick
                         )
                     }
@@ -1235,47 +354,39 @@ fun MessagesScreen(
             }
         }
 
-        // =====================================
         // DEMO ENQUIRIES
-        // =====================================
 
-        val demoRentalIds =
-            viewModel.chatHistory.keys
-                .filter {
-                    it.first.equals(
-                        viewModel.userName,
-                        ignoreCase = true
-                    )
-                }
-                .map { it.second }
-                .distinct()
-                .filter {
-                    viewModel.getRental(it)?.isDemo == true
-                }
+        val demoRentalIds = viewModel.chatHistory.keys
+            .filter {
+                it.first.equals(
+                    viewModel.userName,
+                    ignoreCase = true
+                )
+            }
+            .map { it.second }
+            .distinct()
+            .filter {
+                viewModel.getRental(it)?.isDemo == true
+            }
 
         if (demoRentalIds.isNotEmpty()) {
 
             HorizontalDivider()
 
-            Text(
-                text = "Demo Enquiries",
-                style = StayMateSemiBold18
+            MessageSectionHeading(
+                title = "Demo Enquiries"
             )
 
             demoRentalIds.forEach { rentalId ->
 
-                val rental =
-                    viewModel.getRental(rentalId)
+                val rental = viewModel.getRental(rentalId)
 
                 if (rental != null) {
-
                     OutlinedCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
                         Column(
                             modifier = Modifier.padding(14.dp),
-
                             verticalArrangement =
                                 Arrangement.spacedBy(8.dp)
                         ) {
@@ -1294,9 +405,8 @@ fun MessagesScreen(
                                 onClick = {
                                     onChatClick(rentalId)
                                 },
-
-                                modifier =
-                                    Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text("Open Conversation")
                             }
@@ -1305,9 +415,8 @@ fun MessagesScreen(
                                 onClick = {
                                     onRentalClick(rentalId)
                                 },
-
-                                modifier =
-                                    Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text("View Listing")
                             }
@@ -1319,9 +428,143 @@ fun MessagesScreen(
     }
 }
 
-// =====================================
+// ============================================================
+// MESSAGE TABS
+// ============================================================
+
+@Composable
+private fun MessageTab(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) {
+            colors.primary
+        } else {
+            Color.Transparent
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = title,
+                style = StayMateSemiBold15,
+                color = if (selected) {
+                    colors.onPrimary
+                } else {
+                    colors.onSurfaceVariant
+                },
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+// ============================================================
+// SECTION HEADING
+// ============================================================
+
+@Composable
+private fun MessageSectionHeading(
+    title: String
+) {
+    Text(
+        text = title,
+        style = StayMateBold18,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+}
+
+// ============================================================
+// EMPTY STATE CARD
+// ============================================================
+
+@Composable
+private fun MessageEmptyState(
+    title: String,
+    description: String,
+    buttonLabel: String,
+    onButtonClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(
+            1.dp,
+            colors.outlineVariant
+        ),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = colors.surfaceContainerLowest
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = colors.primaryContainer
+            ) {
+                Box(
+                    modifier = Modifier.size(64.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Email,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = title,
+                style = StayMateSemiBold18,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center
+            )
+
+            Text(
+                text = description,
+                style = StayMateText15,
+                color = colors.secondary,
+                textAlign = TextAlign.Center
+            )
+
+            Button(
+                onClick = onButtonClick
+            ) {
+                Text(
+                    text = buttonLabel,
+                    style = StayMateSemiBold14
+                )
+            }
+        }
+    }
+}
+
+// ============================================================
 // CLOUD CONVERSATION CARD
-// =====================================
+// DISPLAY EMAIL INSTEAD OF USERNAME
+// ============================================================
 
 @Composable
 private fun CloudConversationCard(
@@ -1331,40 +574,46 @@ private fun CloudConversationCard(
     onClick: () -> Unit,
     onRentalClick: (Int) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
 
-    val isOwner =
-        conversation.ownerUid == currentUid
+    val isOwner = conversation.ownerUid == currentUid
 
-    val otherName =
-        if (isOwner) {
-            conversation.tenantName
-        } else {
-            conversation.ownerName
-        }
+    // Get the other participant's email.
 
-    val isStarred =
-        viewModel.isConversationStarred(
-            conversation.id
-        )
+    val otherEmail = if (isOwner) {
+        conversation.tenantEmail
+    } else {
+        conversation.ownerEmail
+    }
 
-    val isUnread =
-        viewModel.isConversationUnread(
-            conversation.id
-        )
+    val displayEmail = otherEmail.ifBlank {
+        "Email unavailable"
+    }
 
-    val isArchived =
-        viewModel.isConversationArchived(
-            conversation.id
-        )
+    val avatarInitial = otherEmail
+        .trim()
+        .take(1)
+        .uppercase()
+        .ifBlank { "?" }
 
-    val rentalId =
-        viewModel.getConversationRentalId(
-            conversation
-        )
+    val isStarred = viewModel.isConversationStarred(
+        conversation.id
+    )
 
-    val settingsReady =
-        viewModel.conversationStateManager
-            .isReady(conversation.id)
+    val isUnread = viewModel.isConversationUnread(
+        conversation.id
+    )
+
+    val isArchived = viewModel.isConversationArchived(
+        conversation.id
+    )
+
+    val rentalId = viewModel.getConversationRentalId(
+        conversation
+    )
+
+    val settingsReady = viewModel.conversationStateManager
+        .isReady(conversation.id)
 
     var menuExpanded by remember {
         mutableStateOf(false)
@@ -1374,117 +623,86 @@ private fun CloudConversationCard(
 
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-
         shape = RoundedCornerShape(16.dp),
-
         border = BorderStroke(
             width = 1.dp,
-
             color = if (isUnread) {
                 unreadColor
             } else {
-                MaterialTheme.colorScheme.outlineVariant
+                colors.outlineVariant
             }
         ),
-
         colors = CardDefaults.outlinedCardColors(
-
             containerColor = if (isUnread) {
-
-                MaterialTheme.colorScheme
-                    .primaryContainer.copy(alpha = 0.20f)
-
+                colors.primaryContainer.copy(alpha = 0.20f)
             } else {
-
-                MaterialTheme.colorScheme.surface
+                colors.surface
             }
         )
     ) {
-
         Column(
             modifier = Modifier.padding(14.dp),
-
-            verticalArrangement =
-                Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+
+            // PARTICIPANT INFORMATION
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-
-                verticalAlignment =
-                    Alignment.CenterVertically,
-
-                horizontalArrangement =
-                    Arrangement.spacedBy(10.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+
+                // EMAIL AVATAR
 
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .background(
-                            color = MaterialTheme.colorScheme
-                                .primaryContainer,
+                            color = colors.primaryContainer,
                             shape = CircleShape
                         ),
-
                     contentAlignment = Alignment.Center
                 ) {
-
                     Text(
-                        text = otherName
-                            .take(1)
-                            .uppercase(),
-
+                        text = avatarInitial,
                         style = StayMateBold17,
-
-                        color = MaterialTheme.colorScheme
-                            .onPrimaryContainer
+                        color = colors.onPrimaryContainer
                     )
                 }
 
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
-
                     Row(
-                        verticalAlignment =
-                            Alignment.CenterVertically,
-
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement =
                             Arrangement.spacedBy(6.dp)
                     ) {
 
+                        // DISPLAY PARTICIPANT EMAIL
+
                         Text(
-                            text = otherName,
-
-                            style = StayMateBold17,
-
+                            text = displayEmail,
+                            style = StayMateSemiBold15,
                             modifier = Modifier.weight(
                                 weight = 1f,
                                 fill = false
                             ),
-
-                            maxLines = 1,
-
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
 
                         if (isStarred) {
-
                             Icon(
                                 imageVector = Icons.Default.Star,
-
-                                contentDescription =
-                                    "Starred conversation",
-
+                                contentDescription = "Starred conversation",
                                 tint = Color(0xFFF4B400),
-
                                 modifier = Modifier.size(18.dp)
                             )
                         }
 
                         if (isUnread) {
-
                             Box(
                                 modifier = Modifier
                                     .size(9.dp)
@@ -1502,55 +720,39 @@ private fun CloudConversationCard(
                         } else {
                             "Rental Representative"
                         },
-
                         style = StayMateText12,
-
-                        color = MaterialTheme.colorScheme
-                            .onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
 
-                Box {
+                // CONVERSATION OPTIONS
 
+                Box {
                     IconButton(
                         onClick = {
                             menuExpanded = true
                         },
-
                         enabled = settingsReady
                     ) {
-
                         Icon(
-                            imageVector =
-                                Icons.Default.MoreVert,
-
-                            contentDescription =
-                                "Conversation options"
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Conversation options"
                         )
                     }
 
                     DropdownMenu(
                         expanded = menuExpanded,
-
                         onDismissRequest = {
                             menuExpanded = false
                         }
                     ) {
-
                         DropdownMenuItem(
                             text = {
-
                                 Text(
-                                    if (isStarred) {
-                                        "Unstar"
-                                    } else {
-                                        "Star"
-                                    }
+                                    if (isStarred) "Unstar" else "Star"
                                 )
                             },
-
                             onClick = {
-
                                 menuExpanded = false
 
                                 viewModel.toggleConversationStar(
@@ -1561,7 +763,6 @@ private fun CloudConversationCard(
 
                         DropdownMenuItem(
                             text = {
-
                                 Text(
                                     if (isArchived) {
                                         "Unarchive"
@@ -1570,19 +771,14 @@ private fun CloudConversationCard(
                                     }
                                 )
                             },
-
                             onClick = {
-
                                 menuExpanded = false
 
                                 if (isArchived) {
-
                                     viewModel.unarchiveConversation(
                                         conversation.id
                                     )
-
                                 } else {
-
                                     viewModel.archiveConversation(
                                         conversation.id
                                     )
@@ -1593,35 +789,32 @@ private fun CloudConversationCard(
                 }
             }
 
+            // RENTAL NAME
+
             Text(
                 text = conversation.rentalName,
-
                 style = StayMateSemiBold15,
-
-                color = MaterialTheme.colorScheme.primary
+                color = colors.primary
             )
 
             HorizontalDivider()
 
+            // LAST MESSAGE
+
             Text(
                 text = conversation.lastMessage,
-
                 style = StayMateText13.copy(
-
                     fontWeight = if (isUnread) {
                         FontWeight.Bold
                     } else {
                         FontWeight.Normal
                     }
                 ),
-
                 maxLines = 2,
-
                 overflow = TextOverflow.Ellipsis
             )
 
             if (isUnread) {
-
                 Text(
                     text = "New message",
                     style = StayMateSemiBold12,
@@ -1629,27 +822,28 @@ private fun CloudConversationCard(
                 )
             }
 
+            // OPEN CONVERSATION
+
             Button(
                 onClick = onClick,
-
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Text("Open Conversation")
             }
 
+            // VIEW LISTING
+
             OutlinedButton(
                 onClick = {
-
                     rentalId?.let {
                         onRentalClick(it)
                     }
                 },
-
                 enabled = rentalId != null,
-
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
             ) {
-
                 Text(
                     if (rentalId != null) {
                         "View Listing"
@@ -1662,9 +856,9 @@ private fun CloudConversationCard(
     }
 }
 
-// =====================================
-// RENTAL CHAT ENTRY
-// =====================================
+// ============================================================
+// FIRST CHAT ENTRY
+// ============================================================
 
 @Composable
 fun ChatConversationScreen(
@@ -1673,35 +867,25 @@ fun ChatConversationScreen(
     onBackClick: () -> Unit,
     onConversationCreated: (String) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
 
     val rental = viewModel.getRental(rentalId)
-
     val uid = viewModel.currentUserUid
 
     if (rental == null || uid == null) {
-
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-
-            TextButton(onClick = onBackClick) {
-                Text("Back")
-            }
-
-            Text("Rental or account unavailable.")
-        }
-
+        ChatUnavailableState(
+            message = "Rental or account unavailable.",
+            onBackClick = onBackClick
+        )
         return
     }
 
     if (rental.isDemo) {
-
         DemoChatConversationScreen(
             rentalId = rentalId,
             viewModel = viewModel,
             onBackClick = onBackClick
         )
-
         return
     }
 
@@ -1709,21 +893,10 @@ fun ChatConversationScreen(
         rental.ownerUid == uid ||
         rental.ownerUid.isBlank()
     ) {
-
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-
-            TextButton(onClick = onBackClick) {
-                Text("Back")
-            }
-
-            Text(
-                "You cannot start a conversation " +
-                        "with your own listing."
-            )
-        }
-
+        ChatUnavailableState(
+            message = "You cannot start a conversation with your own listing.",
+            onBackClick = onBackClick
+        )
         return
     }
 
@@ -1731,12 +904,8 @@ fun ChatConversationScreen(
         viewModel.findCloudConversation(rental.cloudId)
 
     LaunchedEffect(existingConversation?.id) {
-
         if (existingConversation != null) {
-
-            onConversationCreated(
-                existingConversation.id
-            )
+            onConversationCreated(existingConversation.id)
         }
     }
 
@@ -1747,138 +916,116 @@ fun ChatConversationScreen(
         mutableStateOf("")
     }
 
+    var showQuestions by rememberSaveable(
+        uid,
+        rental.cloudId
+    ) {
+        mutableStateOf(false)
+    }
+
+    val canSend =
+        !viewModel.isSendingMessage &&
+                viewModel.isRentalDataServerConfirmed &&
+                existingConversation == null
+
+    val representativeEmail =
+        existingConversation?.ownerEmail.orEmpty()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-
-        verticalArrangement =
-            Arrangement.spacedBy(14.dp)
+            .imePadding()
     ) {
 
-        TextButton(onClick = onBackClick) {
-            Text("Back")
-        }
+        // FIRST CONVERSATION HEADER
 
-        Text(
-            text = rental.name,
-            style = StayMateBold20
+        StayMateChatHeader(
+            participantName = representativeEmail.ifBlank {
+                "Rental Representative"
+            },
+            rentalName = rental.name,
+            onBackClick = onBackClick,
+            avatarSource = representativeEmail
         )
 
-        Text(
-            text = "Representative: ${rental.posterName}",
-            style = StayMateText13
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            MessageEmptyStateContent(
+                title = "Start a Conversation",
+                description = "Send a message directly to the rental representative."
+            )
 
-        HorizontalDivider()
-
-        Text(
-            text = "Start a Conversation",
-            style = StayMateSemiBold18
-        )
-
-        Text(
-            text = "Send a message directly to the " +
-                    "house representative.",
-            style = StayMateText13
-        )
-
-        Text(
-            text = "Quick Questions",
-            style = StayMateSemiBold16
-        )
-
-        QuickQuestion.entries.forEach { question ->
-
-            OutlinedButton(
-                onClick = {
-
-                    viewModel.sendFirstCloudMessage(
-                        rentalId = rentalId,
-                        text = question.questionText,
-                        onSuccess = onConversationCreated
-                    )
-                },
-
-                enabled =
-                    !viewModel.isSendingMessage &&
-                            viewModel.isRentalDataServerConfirmed &&
-                            existingConversation == null,
-
-                modifier = Modifier.fillMaxWidth()
-            ) {
-
-                Text(question.questionText)
+            if (!viewModel.isRentalDataServerConfirmed) {
+                Text(
+                    text = "Waiting for rental information.",
+                    style = StayMateText13,
+                    color = colors.secondary
+                )
             }
         }
 
-        HorizontalDivider()
+        if (viewModel.chatError.isNotBlank()) {
+            Text(
+                text = viewModel.chatError,
+                style = StayMateText13,
+                color = colors.error,
+                modifier = Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 4.dp
+                )
+            )
+        }
 
-        OutlinedTextField(
-            value = messageText,
-
-            onValueChange = {
-
-                if (it.length <= 2000) {
-                    messageText = it
-                }
-            },
-
-            label = {
-                Text("Write a message")
-            },
-
-            enabled = !viewModel.isSendingMessage,
-
-            modifier = Modifier.fillMaxWidth(),
-
-            minLines = 2,
-
-            maxLines = 5
+        HorizontalDivider(
+            color = colors.outlineVariant
         )
 
-        Button(
-            onClick = {
+        QuickQuestionsPanel(
+            expanded = showQuestions,
+            onToggle = {
+                showQuestions = !showQuestions
+            },
+            enabled = canSend,
+            onQuestionClick = { question ->
 
+                viewModel.sendFirstCloudMessage(
+                    rentalId = rentalId,
+                    text = question.questionText,
+                    onSuccess = onConversationCreated
+                )
+            }
+        )
+
+        ChatMessageComposer(
+            messageText = messageText,
+            onMessageChange = {
+                messageText = it
+            },
+            inputEnabled = !viewModel.isSendingMessage,
+            sendEnabled = canSend && messageText.isNotBlank(),
+            isSending = viewModel.isSendingMessage,
+            onSend = {
                 viewModel.sendFirstCloudMessage(
                     rentalId = rentalId,
                     text = messageText,
                     onSuccess = onConversationCreated
                 )
-            },
-
-            enabled =
-                messageText.isNotBlank() &&
-                        !viewModel.isSendingMessage &&
-                        viewModel.isRentalDataServerConfirmed &&
-                        existingConversation == null,
-
-            modifier = Modifier.fillMaxWidth()
-        ) {
-
-            Text(
-                if (viewModel.isSendingMessage) {
-                    "Sending..."
-                } else {
-                    "Send Message"
-                }
-            )
-        }
-
-        if (viewModel.chatError.isNotBlank()) {
-
-            Text(
-                text = viewModel.chatError,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
+            }
+        )
     }
 }
 
-// =====================================
-// REAL-TIME CHAT CONVERSATION
-// =====================================
+// ============================================================
+// REAL-TIME CLOUD CHAT
+// HEADER = EMAIL
+// RECEIVED MESSAGE BUBBLE = USERNAME
+// ============================================================
 
 @Composable
 fun CloudChatScreen(
@@ -1887,39 +1034,29 @@ fun CloudChatScreen(
     onBackClick: () -> Unit,
     onRentalClick: (Int) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
 
     val uid = viewModel.currentUserUid
 
     if (uid == null) {
-
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-
-            TextButton(onClick = onBackClick) {
-                Text("Back")
-            }
-
-            Text("Please log in to view messages.")
-        }
-
+        ChatUnavailableState(
+            message = "Please log in to view messages.",
+            onBackClick = onBackClick
+        )
         return
     }
 
     DisposableEffect(conversationId, uid) {
 
-        viewModel.observeCloudMessages(
-            conversationId
-        )
+        viewModel.observeCloudMessages(conversationId)
 
         onDispose {
-
             viewModel.stopObservingCloudMessages()
         }
     }
 
-    val conversation =
-        viewModel.myCloudConversations.firstOrNull {
+    val conversation = viewModel.myCloudConversations
+        .firstOrNull {
             it.id == conversationId
         }
 
@@ -1927,15 +1064,27 @@ fun CloudChatScreen(
         viewModel.getConversationRentalId(it)
     }
 
-    val otherName = conversation?.let {
+    // EMAIL FOR CHAT HEADER
 
+    val otherEmail = conversation?.let {
+        if (it.ownerUid == uid) {
+            it.tenantEmail
+        } else {
+            it.ownerEmail
+        }
+    }.orEmpty()
+
+    // USERNAME FOR CHAT BUBBLES
+
+    val otherName = conversation?.let {
         if (it.ownerUid == uid) {
             it.tenantName
         } else {
             it.ownerName
         }
-
-    } ?: "Participant"
+    }.orEmpty().ifBlank {
+        "Participant"
+    }
 
     val messages = viewModel.cloudMessages
 
@@ -1955,13 +1104,17 @@ fun CloudChatScreen(
         mutableStateOf(false)
     }
 
-    LaunchedEffect(messages.lastOrNull()?.id) {
+    val canSend =
+        !viewModel.isSendingMessage &&
+                !viewModel.isChatLoading &&
+                conversation != null
 
+    LaunchedEffect(
+        conversationId,
+        messages.lastOrNull()?.id
+    ) {
         if (messages.isNotEmpty()) {
-
-            listState.animateScrollToItem(
-                messages.lastIndex
-            )
+            listState.animateScrollToItem(messages.lastIndex)
         }
     }
 
@@ -1969,283 +1122,306 @@ fun CloudChatScreen(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .padding(16.dp),
-
-        verticalArrangement =
-            Arrangement.spacedBy(12.dp)
     ) {
 
-        TextButton(onClick = onBackClick) {
-            Text("Back")
-        }
+        // CHAT HEADER - DISPLAY EMAIL
 
-        if (conversation != null) {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-
-                verticalAlignment =
-                    Alignment.CenterVertically,
-
-                horizontalArrangement =
-                    Arrangement.spacedBy(12.dp)
+        StayMateChatHeader(
+            participantName = if (conversation != null) {
+                otherEmail.ifBlank {
+                    "Email unavailable"
+                }
+            } else {
+                "Conversation"
+            },
+            rentalName = conversation?.rentalName ?: "",
+            onBackClick = onBackClick,
+            onRentalClick = if (rentalId != null) {
+                { onRentalClick(rentalId) }
+            } else {
+                null
+            },
+            supportingText = if (
+                conversation != null &&
+                rentalId == null
             ) {
+                "Listing unavailable"
+            } else {
+                null
+            },
+            avatarSource = otherEmail
+        )
 
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme
-                                .primaryContainer,
-
-                            shape = CircleShape
-                        ),
-
-                    contentAlignment = Alignment.Center
-                ) {
-
-                    Text(
-                        text = otherName
-                            .take(1)
-                            .uppercase(),
-
-                        style = StayMateBold20,
-
-                        color = MaterialTheme.colorScheme
-                            .onPrimaryContainer
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-
-                    Text(
-                        text = otherName,
-                        style = StayMateBold20
-                    )
-
-                    TextButton(
-                        onClick = {
-
-                            rentalId?.let {
-                                onRentalClick(it)
-                            }
-                        },
-
-                        enabled = rentalId != null,
-
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-
-                        Text(
-                            text = conversation.rentalName,
-
-                            style = StayMateSemiBold12,
-
-                            maxLines = 2,
-
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    if (rentalId == null) {
-
-                        Text(
-                            text = "Listing unavailable",
-
-                            style = StayMateText12,
-
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-        } else {
-
-            Text(
-                text = "Conversation",
-                style = StayMateBold20
-            )
-        }
-
-        HorizontalDivider()
+        // LOADING STATE
 
         if (viewModel.isChatLoading) {
-
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        LazyColumn(
-            state = listState,
+        // MESSAGE HISTORY
 
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-
-            verticalArrangement =
-                Arrangement.spacedBy(10.dp)
+                .fillMaxWidth()
+                .background(colors.background)
         ) {
 
-            items(
-                items = messages,
-                key = { it.id }
-            ) { message ->
+            if (
+                messages.isEmpty() &&
+                !viewModel.isChatLoading
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MessageEmptyStateContent(
+                        title = "No Messages Yet",
+                        description = "Send a message to start your conversation."
+                    )
+                }
 
-                CloudChatBubble(
-                    message = message,
-                    currentUid = uid,
-                    otherName = otherName
-                )
+            } else {
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        horizontal = 12.dp,
+                        vertical = 12.dp
+                    ),
+                    verticalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = messages,
+                        key = { it.id }
+                    ) { message ->
+
+                        // Pass username, not email.
+
+                        CloudChatBubble(
+                            message = message,
+                            currentUid = uid,
+                            otherName = otherName
+                        )
+                    }
+                }
             }
         }
 
-        if (viewModel.chatError.isNotBlank()) {
+        // ERROR MESSAGE
 
+        if (viewModel.chatError.isNotBlank()) {
             Text(
                 text = viewModel.chatError,
-
-                color = MaterialTheme.colorScheme.error
+                style = StayMateText13,
+                color = colors.error,
+                modifier = Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 6.dp
+                )
             )
         }
 
-        HorizontalDivider()
+        HorizontalDivider(
+            color = colors.outlineVariant
+        )
 
-        // =====================================
-        // QUICK QUESTIONS
-        // =====================================
+        // QUICK QUESTIONS - TENANT ONLY
 
         if (conversation?.tenantUid == uid) {
 
-            TextButton(
-                onClick = {
-
+            QuickQuestionsPanel(
+                expanded = showQuestions,
+                onToggle = {
                     showQuestions = !showQuestions
-                }
-            ) {
-
-                Text(
-                    if (showQuestions) {
-                        "Hide Quick Questions"
-                    } else {
-                        "Quick Questions"
-                    }
-                )
-            }
-
-            if (showQuestions) {
-
-                QuickQuestion.entries.forEach { question ->
-
-                    OutlinedButton(
-                        onClick = {
-
-                            viewModel.sendCloudMessage(
-
-                                conversationId =
-                                    conversationId,
-
-                                text =
-                                    question.questionText,
-
-                                onSuccess = {
-                                    showQuestions = false
-                                }
-                            )
-                        },
-
-                        enabled =
-                            !viewModel.isSendingMessage &&
-                                    !viewModel.isChatLoading,
-
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-
-                        Text(question.questionText)
-                    }
-                }
-            }
-        }
-
-        // =====================================
-        // MESSAGE COMPOSER
-        // =====================================
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-
-            verticalAlignment =
-                Alignment.CenterVertically,
-
-            horizontalArrangement =
-                Arrangement.spacedBy(8.dp)
-        ) {
-
-            OutlinedTextField(
-                value = messageText,
-
-                onValueChange = {
-
-                    if (it.length <= 2000) {
-
-                        messageText = it
-                    }
                 },
-
-                placeholder = {
-                    Text("Type a message...")
-                },
-
-                modifier = Modifier.weight(1f),
-
-                enabled =
-                    !viewModel.isSendingMessage &&
-                            conversation != null,
-
-                maxLines = 4
-            )
-
-            Button(
-                onClick = {
-
+                enabled = canSend,
+                onQuestionClick = { question ->
                     viewModel.sendCloudMessage(
                         conversationId = conversationId,
-
-                        text = messageText,
-
+                        text = question.questionText,
                         onSuccess = {
-
-                            messageText = ""
+                            showQuestions = false
                         }
                     )
-                },
+                }
+            )
+        }
 
-                enabled =
-                    messageText.isNotBlank() &&
-                            !viewModel.isSendingMessage &&
-                            !viewModel.isChatLoading &&
-                            conversation != null
-            ) {
+        // MESSAGE COMPOSER
 
-                Text(
-                    if (viewModel.isSendingMessage) {
-                        "Sending"
-                    } else {
-                        "Send"
+        ChatMessageComposer(
+            messageText = messageText,
+            onMessageChange = {
+                messageText = it
+            },
+            inputEnabled =
+                !viewModel.isSendingMessage &&
+                        conversation != null,
+            sendEnabled =
+                canSend && messageText.isNotBlank(),
+            isSending = viewModel.isSendingMessage,
+            onSend = {
+                viewModel.sendCloudMessage(
+                    conversationId = conversationId,
+                    text = messageText,
+                    onSuccess = {
+                        messageText = ""
                     }
                 )
             }
-        }
+        )
     }
 }
 
-// =====================================
-// REAL MESSAGE BUBBLE
-// =====================================
+// ============================================================
+// SHARED CHAT HEADER
+// ============================================================
+
+@Composable
+private fun StayMateChatHeader(
+    participantName: String,
+    rentalName: String,
+    onBackClick: () -> Unit,
+    onRentalClick: (() -> Unit)? = null,
+    supportingText: String? = null,
+    avatarSource: String = participantName
+) {
+    val colors = MaterialTheme.colorScheme
+
+    val avatarInitial = avatarSource
+        .trim()
+        .take(1)
+        .uppercase()
+        .ifBlank { "?" }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceContainerLowest)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 4.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = 10.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+
+            // BACK ARROW
+
+            IconButton(
+                onClick = onBackClick
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Back",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            // PROFILE AVATAR
+
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(
+                        color = colors.primary,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = avatarInitial,
+                    style = StayMateBold20,
+                    color = colors.onPrimary
+                )
+            }
+
+            // PARTICIPANT EMAIL AND RENTAL NAME
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = participantName,
+                    style = StayMateBold17,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (rentalName.isNotBlank()) {
+                    Row(
+                        modifier = if (onRentalClick != null) {
+                            Modifier.clickable {
+                                onRentalClick()
+                            }
+                        } else {
+                            Modifier
+                        },
+                        verticalAlignment =
+                            Alignment.CenterVertically,
+                        horizontalArrangement =
+                            Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = rentalName,
+                            style = StayMateSemiBold14,
+                            color = colors.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(
+                                weight = 1f,
+                                fill = false
+                            )
+                        )
+
+                        if (onRentalClick != null) {
+                            Icon(
+                                imageVector =
+                                    Icons.Default.KeyboardArrowRight,
+                                contentDescription = "View rental listing",
+                                tint = colors.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (!supportingText.isNullOrBlank()) {
+                    Text(
+                        text = supportingText,
+                        style = StayMateText13,
+                        color = colors.secondary
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(
+            color = colors.outlineVariant
+        )
+    }
+}
+
+// ============================================================
+// CLOUD MESSAGE BUBBLE
+// KEEP USERNAME
+// ============================================================
 
 @Composable
 private fun CloudChatBubble(
@@ -2253,100 +1429,539 @@ private fun CloudChatBubble(
     currentUid: String,
     otherName: String
 ) {
+    val isMine = message.senderUid == currentUid
 
-    val isMine =
-        message.senderUid == currentUid
+    val formattedTime = remember(message.createdAt) {
+        message.createdAt?.let { timestamp ->
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
+            SimpleDateFormat(
+                "dd MMM, h:mm a",
+                Locale.getDefault()
+            ).format(timestamp.toDate())
 
-        horizontalArrangement = if (isMine) {
+        } ?: "Pending..."
+    }
 
-            Arrangement.End
-
+    StayMateMessageBubble(
+        senderName = if (isMine) {
+            "You"
         } else {
+            otherName
+        },
+        messageText = message.text,
+        isMine = isMine,
+        timestamp = formattedTime
+    )
+}
 
-            Arrangement.Start
-        }
+// ============================================================
+// SHARED MESSAGE BUBBLE
+// ============================================================
+
+@Composable
+private fun StayMateMessageBubble(
+    senderName: String,
+    messageText: String,
+    isMine: Boolean,
+    timestamp: String? = null
+) {
+    val colors = MaterialTheme.colorScheme
+
+    val bubbleColor = if (isMine) {
+        colors.primary
+    } else {
+        colors.surfaceContainerLowest
+    }
+
+    val textColor = if (isMine) {
+        colors.onPrimary
+    } else {
+        colors.onSurface
+    }
+
+    val supportingColor = if (isMine) {
+        colors.onPrimary.copy(alpha = 0.9f)
+    } else {
+        colors.onSurfaceVariant
+    }
+
+    val bubbleShape = if (isMine) {
+        RoundedCornerShape(
+            topStart = 14.dp,
+            topEnd = 14.dp,
+            bottomStart = 14.dp,
+            bottomEnd = 4.dp
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = 14.dp,
+            topEnd = 14.dp,
+            bottomStart = 4.dp,
+            bottomEnd = 14.dp
+        )
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth()
     ) {
+        val bubbleMaxWidth = maxWidth * 0.85f
 
-        Card(
-            modifier = Modifier.fillMaxWidth(0.82f),
-
-            shape = RoundedCornerShape(14.dp),
-
-            colors = CardDefaults.cardColors(
-
-                containerColor = if (isMine) {
-
-                    MaterialTheme.colorScheme.primaryContainer
-
-                } else {
-
-                    MaterialTheme.colorScheme.surfaceVariant
-                }
-            )
-        ) {
-
-            Column(
-                modifier = Modifier.padding(12.dp),
-
-                verticalArrangement =
-                    Arrangement.spacedBy(6.dp)
-            ) {
-
-                Text(
-                    text = if (isMine) {
-                        "You"
+        Surface(
+            modifier = Modifier
+                .align(
+                    if (isMine) {
+                        Alignment.CenterEnd
                     } else {
-                        otherName
-                    },
-
-                    style = StayMateSemiBold11,
-
-                    color = MaterialTheme.colorScheme.primary
+                        Alignment.CenterStart
+                    }
+                )
+                .widthIn(max = bubbleMaxWidth),
+            shape = bubbleShape,
+            color = bubbleColor,
+            border = if (isMine) {
+                null
+            } else {
+                BorderStroke(
+                    1.dp,
+                    colors.outlineVariant
+                )
+            }
+        ) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = 12.dp,
+                    vertical = 9.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = senderName,
+                    style = StayMateSemiBold12,
+                    color = supportingColor
                 )
 
                 Text(
-                    text = message.text,
-                    style = StayMateText15
+                    text = messageText,
+                    style = StayMateText15,
+                    color = textColor
                 )
 
-                if (message.createdAt == null) {
-
+                if (timestamp != null) {
                     Text(
-                        text = "Pending...",
-                        style = StayMateText12
-                    )
-
-                } else {
-
-                    val formattedTime = remember(
-                        message.createdAt
-                    ) {
-
-                        java.text.SimpleDateFormat(
-                            "dd MMM, h:mm a",
-                            java.util.Locale.getDefault()
-                        ).format(
-                            message.createdAt!!.toDate()
-                        )
-                    }
-
-                    Text(
-                        text = formattedTime,
-
+                        text = timestamp,
                         style = StayMateText12,
-
-                        color = MaterialTheme.colorScheme
-                            .onSurfaceVariant,
-
-                        modifier = Modifier.align(
-                            Alignment.End
-                        )
+                        color = supportingColor,
+                        modifier = Modifier.align(Alignment.End)
                     )
                 }
             }
+        }
+    }
+}
+
+// ============================================================
+// QUICK QUESTIONS PANEL
+// ============================================================
+
+@Composable
+private fun QuickQuestionsPanel(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    enabled: Boolean,
+    onQuestionClick: (QuickQuestion) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceContainerLowest)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = 10.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Quick Questions",
+                style = StayMateSemiBold15,
+                color = colors.primary,
+                modifier = Modifier.weight(1f)
+            )
+
+            Icon(
+                imageVector = if (expanded) {
+                    Icons.Default.KeyboardArrowUp
+                } else {
+                    Icons.Default.KeyboardArrowDown
+                },
+                contentDescription = if (expanded) {
+                    "Hide quick questions"
+                } else {
+                    "Show quick questions"
+                },
+                tint = colors.primary
+            )
+        }
+
+        if (expanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 200.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = 8.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                QuickQuestion.entries.forEach { question ->
+
+                    OutlinedButton(
+                        onClick = {
+                            onQuestionClick(question)
+                        },
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            colors.outline
+                        ),
+                        contentPadding = PaddingValues(
+                            horizontal = 12.dp,
+                            vertical = 8.dp
+                        )
+                    ) {
+                        Text(
+                            text = question.questionText,
+                            style = StayMateMedium14,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================
+// MESSAGE INPUT AND SEND BUTTON
+// ============================================================
+
+@Composable
+private fun ChatMessageComposer(
+    messageText: String,
+    onMessageChange: (String) -> Unit,
+    inputEnabled: Boolean,
+    sendEnabled: Boolean,
+    isSending: Boolean,
+    onSend: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surfaceContainerLowest
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 12.dp,
+                    vertical = 8.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = messageText,
+                onValueChange = {
+                    if (it.length <= 2000) {
+                        onMessageChange(it)
+                    }
+                },
+                placeholder = {
+                    Text(
+                        text = "Type a message...",
+                        style = StayMateText15,
+                        color = colors.onSurfaceVariant
+                    )
+                },
+                textStyle = StayMateText15,
+                enabled = inputEnabled,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(24.dp),
+                minLines = 1,
+                maxLines = 4,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor =
+                        colors.surfaceContainerLowest,
+                    unfocusedContainerColor =
+                        colors.surfaceContainerLowest,
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.outline
+                )
+            )
+
+            FilledIconButton(
+                onClick = onSend,
+                enabled = sendEnabled,
+                modifier = Modifier.size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
+                    disabledContainerColor = colors.surfaceVariant,
+                    disabledContentColor = colors.onSurfaceVariant
+                )
+            ) {
+                if (isSending) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = colors.primary
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Send,
+                        contentDescription = "Send message",
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ============================================================
+// DEMO CHAT CONVERSATION
+// ============================================================
+
+@Composable
+private fun DemoChatConversationScreen(
+    rentalId: Int,
+    viewModel: StayMateViewModel,
+    onBackClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    val rental = viewModel.getRental(rentalId)
+
+    LaunchedEffect(rentalId, viewModel.userName) {
+        if (
+            rental != null &&
+            viewModel.userName != "Guest"
+        ) {
+            viewModel.startConversation(rentalId)
+        }
+    }
+
+    if (rental == null) {
+        ChatUnavailableState(
+            message = "Rental not found.",
+            onBackClick = onBackClick
+        )
+        return
+    }
+
+    if (viewModel.userName == "Guest") {
+        ChatUnavailableState(
+            message = "Please log in before sending rental enquiries.",
+            onBackClick = onBackClick
+        )
+        return
+    }
+
+    val messages = viewModel.getMessages(rentalId)
+
+    val listState = rememberLazyListState()
+
+    var showQuestions by rememberSaveable(rentalId) {
+        mutableStateOf(true)
+    }
+
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.lastIndex)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        StayMateChatHeader(
+            participantName = rental.posterName,
+            rentalName = rental.name,
+            onBackClick = onBackClick,
+            supportingText = "Automated Enquiry"
+        )
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(colors.background)
+        ) {
+            if (messages.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MessageEmptyStateContent(
+                        title = "Start an Enquiry",
+                        description = "Select a Quick Question to learn more about this rental."
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        horizontal = 12.dp,
+                        vertical = 12.dp
+                    ),
+                    verticalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
+                    items(messages) { message ->
+
+                        val isMine =
+                            message.sender == MessageSender.STUDENT
+
+                        StayMateMessageBubble(
+                            senderName = if (isMine) {
+                                "You"
+                            } else {
+                                "Automated Reply"
+                            },
+                            messageText = message.text,
+                            isMine = isMine
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(
+            color = colors.outlineVariant
+        )
+
+        QuickQuestionsPanel(
+            expanded = showQuestions,
+            onToggle = {
+                showQuestions = !showQuestions
+            },
+            enabled = true,
+            onQuestionClick = { question ->
+                viewModel.sendQuickQuestion(
+                    rentalId = rentalId,
+                    question = question
+                )
+            }
+        )
+
+        Text(
+            text = "This is an automated enquiry. The representative cannot reply directly.",
+            style = StayMateText13,
+            color = colors.secondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = 10.dp
+                )
+        )
+    }
+}
+
+// ============================================================
+// CHAT EMPTY CONTENT
+// ============================================================
+
+@Composable
+private fun MessageEmptyStateContent(
+    title: String,
+    description: String
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = colors.primaryContainer
+        ) {
+            Box(
+                modifier = Modifier.size(68.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Email,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        }
+
+        Text(
+            text = title,
+            style = StayMateBold18,
+            color = colors.onSurface,
+            textAlign = TextAlign.Center
+        )
+
+        Text(
+            text = description,
+            style = StayMateText15,
+            color = colors.secondary,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+// ============================================================
+// UNAVAILABLE CHAT STATE
+// ============================================================
+
+@Composable
+private fun ChatUnavailableState(
+    message: String,
+    onBackClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        StayMateChatHeader(
+            participantName = "Conversation",
+            rentalName = "",
+            onBackClick = onBackClick
+        )
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            MessageEmptyStateContent(
+                title = "Conversation Unavailable",
+                description = message
+            )
         }
     }
 }

@@ -1,4 +1,3 @@
-
 package com.example.a212411_nurainanabiha_norizal_Project2
 
 import android.os.Bundle
@@ -19,7 +18,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.material.icons.Icons
@@ -32,26 +30,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 import com.example.a212411_nurainanabiha_norizal_Project2.data.Rental
 import com.example.a212411_nurainanabiha_norizal_Project2.navigation.StayMateNavigation
 import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.A212411_NurAinaNabiha_Norizal_Project2Theme
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateExtraBold22
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateSemiBold
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateWelcomeSpacing
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateUsernameStyle
+import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.*
 import com.example.a212411_nurainanabiha_norizal_Project2.screens.LocationControls
-
 
 // =====================================
 // MAIN ACTIVITY
@@ -76,7 +72,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
 // =====================================
 // HOME SCREEN
 // =====================================
@@ -90,7 +85,11 @@ fun HomeScreen(
     onNearbyRentalsClick: () -> Unit = {}
 ) {
 
-    // Search state
+    val colors = MaterialTheme.colorScheme
+    val typography = StayMateTheme.typography
+    val dimensions = StayMateTheme.dimensions
+    val shapes = StayMateTheme.shapes
+
     var searchQuery by rememberSaveable {
         mutableStateOf("")
     }
@@ -99,85 +98,166 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = dimensions.ScreenPadding),
 
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(
+            modifier = Modifier.height(dimensions.Space8)
+        )
+
+        // APPLICATION TITLE
 
         Text(
             text = "StayMate",
-            style = StayMateExtraBold22,
-            color = MaterialTheme.colorScheme.primary,
+            style = StayMateExtraBold22.copy(
+                fontSize = 26.sp
+            ),
+            color = colors.primary,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
-        // WELCOME MESSAGE
+
+        // PERSONALISED GREETING
+
         Row(
-            modifier = Modifier.padding(start = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = dimensions.Space4),
+
+            horizontalArrangement =
+                Arrangement.spacedBy(5.dp),
+
             verticalAlignment = Alignment.CenterVertically
         ) {
 
             Text(
-                text = "Welcome, ",
-                style = MaterialTheme.typography.displayMedium.stayMateWelcomeSpacing()
+                text = "Welcome,",
+                style = typography.Welcome,
+                color = colors.onSurface
             )
 
             Text(
-                text = viewModel.currentUserProfile?.username ?: "Guest",
-                style = MaterialTheme.typography.displayMedium.stayMateUsernameStyle(),
-                color = if (viewModel.userName != "Guest") {
-                    MaterialTheme.colorScheme.primary
+                text = viewModel.currentUserProfile
+                    ?.username ?: "Guest",
+
+                style = typography.Username,
+
+                color = if (
+                    viewModel.userName != "Guest"
+                ) {
+                    colors.primary
                 } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
+                    colors.onSurface
+                },
+
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+
+                modifier = Modifier.weight(
+                    weight = 1f,
+                    fill = false
+                )
             )
         }
 
-        // WORKING SEARCH BAR
-        SearchBar(
-            query = searchQuery,
-            onQueryChange = {
-                searchQuery = it
-            }
-        )
+        // SEARCH AND LOCATION CONTROLS
 
-        // GPS LOCATION CONTROLS
-        LocationControls(
-            viewModel = viewModel,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
 
-        Button(
-            onClick = onNearbyRentalsClick,
-
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-
+            verticalArrangement =
+                Arrangement.spacedBy(dimensions.Space12)
         ) {
 
-            Icon(
-                imageVector = Icons.Default.LocationOn,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
+            SearchBar(
+                query = searchQuery,
+                onQueryChange = {
+                    searchQuery = it
+                }
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            LocationControls(
+                viewModel = viewModel,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            Text("Nearby Rentals")
+            Button(
+                onClick = onNearbyRentalsClick,
+
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(
+                        min = dimensions.ButtonMinHeight
+                    ),
+
+                shape = shapes.RentalCard,
+
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    modifier = Modifier.size(
+                        dimensions.MediumIcon
+                    )
+                )
+
+                Spacer(
+                    modifier = Modifier.width(
+                        dimensions.Space8
+                    )
+                )
+
+                Text(
+                    text = "Nearby Rentals",
+                    style = typography.Button
+                )
+            }
         }
 
-        Text(
-            text = "Explore Places to Stay",
-            style = MaterialTheme.typography.displayMedium
-        )
+        // RENTAL LISTING HEADING
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+
+            verticalArrangement =
+                Arrangement.spacedBy(dimensions.Space4)
+        ) {
+
+            Text(
+                text = if (searchQuery.isBlank()) {
+                    "Explore Places to Stay"
+                } else {
+                    "Search Results"
+                },
+
+                style = StayMateBold21.copy(
+                    fontWeight = FontWeight.SemiBold
+                ),
+
+                color = colors.onSurface
+            )
+
+            Text(
+                text = if (searchQuery.isBlank()) {
+                    "Find a place that feels like home."
+                } else {
+                    "Showing rentals matching your search."
+                },
+
+                style = typography.Supporting,
+                color = colors.onSurfaceVariant
+            )
+        }
 
         // RENTAL LISTINGS
+
         RInfo(
             viewModel = viewModel,
             searchQuery = searchQuery,
@@ -185,10 +265,13 @@ fun HomeScreen(
             onRentalClick = onRentalClick
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(
+            modifier = Modifier.height(
+                dimensions.ScreenBottomPadding
+            )
+        )
     }
 }
-
 
 // =====================================
 // SEARCH BAR
@@ -200,33 +283,74 @@ fun SearchBar(
     onQueryChange: (String) -> Unit
 ) {
 
+    val colors = MaterialTheme.colorScheme
+    val typography = StayMateTheme.typography
+
     OutlinedTextField(
         value = query,
+
         onValueChange = onQueryChange,
 
         placeholder = {
+
             Text(
-                "Start your search",
-                style = MaterialTheme.typography.labelMedium
+                text = "Search rentals...",
+                style = typography.Body,
+                color = colors.onSurfaceVariant
             )
         },
 
         leadingIcon = {
+
             Icon(
                 imageVector = Icons.Default.Search,
-                contentDescription = "Search"
+                contentDescription = "Search",
+                tint = colors.primary
             )
         },
 
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp),
+        trailingIcon = {
 
-        shape = RoundedCornerShape(12.dp),
-        singleLine = true
+            if (query.isNotEmpty()) {
+
+                IconButton(
+                    onClick = {
+                        onQueryChange("")
+                    }
+                ) {
+
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Clear search",
+                        tint = colors.onSurfaceVariant
+                    )
+                }
+            }
+        },
+
+        modifier = Modifier.fillMaxWidth(),
+
+        shape = StayMateTheme.shapes.RentalCard,
+
+        singleLine = true,
+
+        textStyle = typography.Body,
+
+        colors = OutlinedTextFieldDefaults.colors(
+
+            focusedTextColor = colors.onSurface,
+            unfocusedTextColor = colors.onSurface,
+
+            focusedBorderColor = colors.primary,
+            unfocusedBorderColor = colors.outline,
+
+            focusedContainerColor = colors.surface,
+            unfocusedContainerColor = colors.surface,
+
+            cursorColor = colors.primary
+        )
     )
 }
-
 
 // =====================================
 // RENTAL CARD
@@ -239,6 +363,11 @@ fun RentalInfo(
     onLoginClick: () -> Unit = {},
     onRentalClick: (Int) -> Unit = {}
 ) {
+
+    val colors = MaterialTheme.colorScheme
+    val typography = StayMateTheme.typography
+    val dimensions = StayMateTheme.dimensions
+    val shapes = StayMateTheme.shapes
 
     var showLoginDialog by remember {
         mutableStateOf(false)
@@ -254,7 +383,10 @@ fun RentalInfo(
         mutableStateOf(false)
     }
 
-    // HEART ANIMATION
+    val availableSpots = rental.rooms.sumOf {
+        it.availableSpots
+    }
+
     val heartScale by animateFloatAsState(
         targetValue = if (isBouncing) 1.3f else 1f,
 
@@ -267,14 +399,12 @@ fun RentalInfo(
     )
 
     LaunchedEffect(isBouncing) {
-
         if (isBouncing) {
             kotlinx.coroutines.delay(120)
             isBouncing = false
         }
     }
 
-    // Entire card is clickable
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -282,217 +412,541 @@ fun RentalInfo(
                 onRentalClick(rental.id)
             },
 
+        shape = shapes.RentalCard,
+
         colors = CardDefaults.cardColors(
-            containerColor =
-                MaterialTheme.colorScheme.primaryContainer
+            containerColor = colors.surface,
+            contentColor = colors.onSurface
         ),
 
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(
+            dimensions.BorderWidth,
+            colors.outline
+        ),
+
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 1.dp
+        )
     ) {
 
-        Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        Column {
 
-            // RENTAL IMAGE
             Image(
-                painter = painterResource(
-                    id = rental.imageRes
-                ),
-
+                painter = painterResource(rental.imageRes),
                 contentDescription = rental.name,
 
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 12.dp,
-                            topEnd = 12.dp
-                        )
+                    .height(
+                        dimensions.RentalCardImageHeight
                     ),
 
                 contentScale = ContentScale.Crop
             )
 
-            // RENTAL TITLE + BUTTONS
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 5.dp)
+            Column(
+                modifier = Modifier.padding(
+                    start = dimensions.CardPadding,
+                    end = dimensions.CardPadding,
+                    top = dimensions.CompactCardVerticalPadding,
+                    bottom = dimensions.CompactCardVerticalPadding
+                ),
+
+                verticalArrangement = Arrangement.spacedBy(
+                    dimensions.CompactCardSpacing
+                )
             ) {
 
-                Text(
-                    text = rental.name,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                // RENTAL NAME AND WISHLIST
 
-                // HEART BUTTON
-                IconButton(
-                    onClick = {
-
-                        if (viewModel.userName == "Guest") {
-
-                            showLoginDialog = true
-
-                        } else {
-
-                            viewModel.toggleFavorite(rental.id)
-                            isBouncing = true
-                        }
-                    },
-
-                    modifier = Modifier.size(36.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
 
-                    Icon(
-                        imageVector = if (isFavorite) {
-                            Icons.Filled.Favorite
-                        } else {
-                            Icons.Outlined.FavoriteBorder
+                    Text(
+                        text = rental.name,
+                        style = typography.CardTitle,
+                        color = colors.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    IconButton(
+                        onClick = {
+
+                            if (viewModel.userName == "Guest") {
+
+                                showLoginDialog = true
+
+                            } else {
+
+                                viewModel.toggleFavorite(
+                                    rental.id
+                                )
+
+                                isBouncing = true
+                            }
                         },
 
-                        contentDescription = "Favorite",
+                        modifier = Modifier.size(
+                            dimensions.IconButtonSize
+                        )
+                    ) {
 
-                        tint = if (isFavorite) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
+                        Icon(
+                            imageVector = if (isFavorite) {
+                                Icons.Filled.Favorite
+                            } else {
+                                Icons.Outlined.FavoriteBorder
+                            },
 
-                        modifier = Modifier.scale(heartScale)
+                            contentDescription = if (isFavorite) {
+                                "Remove from wishlist"
+                            } else {
+                                "Add to wishlist"
+                            },
+
+                            tint = if (isFavorite) {
+                                colors.error
+                            } else {
+                                colors.primary
+                            },
+
+                            modifier = Modifier
+                                .size(23.dp)
+                                .scale(heartScale)
+                        )
+                    }
+                }
+
+                // DISTANCE INFORMATION
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(
+                        dimensions.InformationSpacing
+                    )
+                ) {
+
+                    RentalInformationRow(
+                        icon = Icons.Default.School,
+                        text = rental.locationRange,
+                        color = colors.onSurface
+                    )
+
+                    viewModel.getDistanceFromUserText(rental)
+                        ?.let { distance ->
+
+                            RentalInformationRow(
+                                icon = Icons.Default.MyLocation,
+                                text = distance,
+                                color = colors.primary,
+                                emphasized = true
+                            )
+                        }
+                }
+
+                // RENTAL PRICE
+
+                RentalPriceText(
+                    price = rental.rentalPrice
+                )
+
+                // POSTER AND AVAILABILITY
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+
+                    horizontalArrangement =
+                        Arrangement.spacedBy(dimensions.Space6),
+
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
+                    Row(
+                        modifier = Modifier.weight(1f),
+
+                        verticalAlignment = Alignment.CenterVertically,
+
+                        horizontalArrangement =
+                            Arrangement.spacedBy(dimensions.Space4)
+                    ) {
+
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+
+                            modifier = Modifier.size(
+                                dimensions.InformationIcon
+                            )
+                        )
+
+                        Text(
+                            text = rental.posterName,
+                            style = typography.PriceSuffix,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    RentalAvailabilityBadge(
+                        availableSpots = availableSpots
                     )
                 }
 
-                // EXPAND / COLLAPSE BUTTON
+                HorizontalDivider(
+                    modifier = Modifier.padding(
+                        top = dimensions.Space2
+                    ),
+
+                    color = colors.outline
+                )
+
+                // EXPAND AND COLLAPSE
+
                 RentalItemButton(
                     expanded = expanded,
+
                     onClick = {
                         expanded = !expanded
                     }
                 )
-            }
 
-            // RENTAL SUMMARY
-            Text(
-                text = "📍 ${rental.locationRange}",
-                color = MaterialTheme.colorScheme.error.copy(alpha = 0.87f),
-                style = MaterialTheme.typography.bodyMedium
-            )
+                AnimatedVisibility(
+                    visible = expanded,
 
-            viewModel.getDistanceFromUserText(rental)?.let { distance ->
+                    enter = expandVertically() + fadeIn(),
 
-                Text(
-                    text = "📍 $distance",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+                    exit = shrinkVertically() + fadeOut()
+                ) {
 
-            Text(
-                text = "💰 ${rental.rentalPrice}",
-                color = MaterialTheme.colorScheme.tertiary,
-                style = MaterialTheme.typography.bodyMedium
-            )
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(dimensions.Space8)
+                    ) {
 
-            val availableSpots = rental.rooms.sumOf {
-                it.availableSpots
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "👤 ${rental.posterName}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Text(
-                    text = if (availableSpots > 0) {
-                        "$availableSpots Available Spot(s)"
-                    } else {
-                        "Fully Occupied"
-                    },
-                    color = if (availableSpots > 0) {
-                        MaterialTheme.colorScheme.tertiary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            // EXPANDABLE DETAILS
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-
-                Column {
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(
-                            vertical = 8.dp
+                        HorizontalDivider(
+                            color = colors.outline
                         )
-                    )
 
-                    RentalDetails(rental = rental)
+                        RentalDetails(
+                            rental = rental
+                        )
+
+                        Button(
+                            onClick = {
+                                onRentalClick(rental.id)
+                            },
+
+                            modifier = Modifier.fillMaxWidth(),
+
+                            shape = shapes.Button,
+
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.primary,
+                                contentColor = colors.onPrimary
+                            )
+                        ) {
+
+                            Text(
+                                text = "Open Listing",
+                                style = typography.Button
+                            )
+
+                            Spacer(
+                                modifier = Modifier.width(
+                                    dimensions.ButtonIconSpacing
+                                )
+                            )
+
+                            Icon(
+                                imageVector = Icons.Default.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 
     // LOGIN REQUIRED DIALOG
+
     if (showLoginDialog) {
 
         AlertDialog(
+
             onDismissRequest = {
                 showLoginDialog = false
             },
 
+            shape = shapes.Dialog,
+
+            icon = {
+
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = null,
+                    tint = colors.primary
+                )
+            },
+
             title = {
-                Text("Login Required")
+
+                Text(
+                    text = "Login Required",
+                    style = typography.SectionTitle
+                )
             },
 
             text = {
+
                 Text(
-                    "Please log in to add this rental " +
-                            "to your wishlist."
+                    text = "Please log in to add this rental to your wishlist.",
+                    style = typography.Body
                 )
             },
 
             confirmButton = {
-                TextButton(
+
+                Button(
                     onClick = {
                         showLoginDialog = false
                         onLoginClick()
-                    }
+                    },
+
+                    shape = shapes.Button,
+
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary
+                    )
                 ) {
-                    Text("Go to Login")
+
+                    Text(
+                        text = "Go to Login",
+                        style = typography.Button
+                    )
                 }
             },
 
             dismissButton = {
+
                 TextButton(
                     onClick = {
                         showLoginDialog = false
                     }
                 ) {
-                    Text("Not Now")
+
+                    Text(
+                        text = "Not Now",
+                        style = typography.Button
+                    )
                 }
             }
         )
     }
 }
 
+// =====================================
+// REUSABLE RENTAL INFORMATION ROW
+// =====================================
+
+@Composable
+private fun RentalInformationRow(
+    icon: ImageVector,
+    text: String,
+    color: Color,
+    emphasized: Boolean = false
+) {
+
+    val typography = StayMateTheme.typography
+    val dimensions = StayMateTheme.dimensions
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+
+        verticalAlignment = Alignment.CenterVertically,
+
+        horizontalArrangement =
+            Arrangement.spacedBy(dimensions.Space6)
+    ) {
+
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color,
+
+            modifier = Modifier.size(
+                dimensions.InformationIcon
+            )
+        )
+
+        Text(
+            text = text,
+
+            style = if (emphasized) {
+                typography.UserDistance
+            } else {
+                typography.Distance
+            },
+
+            color = color
+        )
+    }
+}
+
+// =====================================
+// RENTAL PRICE
+// =====================================
+
+@Composable
+private fun RentalPriceText(
+    price: String
+) {
+
+    val colors = MaterialTheme.colorScheme
+    val typography = StayMateTheme.typography
+    val dimensions = StayMateTheme.dimensions
+
+    val cleanPrice = price.trim()
+
+    val hasMonthlySuffix = cleanPrice.endsWith(
+        "/month",
+        ignoreCase = true
+    )
+
+    val amount = if (hasMonthlySuffix) {
+
+        cleanPrice.substringBeforeLast("/").trim()
+
+    } else {
+
+        cleanPrice
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+
+        horizontalArrangement =
+            Arrangement.spacedBy(dimensions.Space4)
+    ) {
+
+        Text(
+            text = amount,
+            style = typography.CardPrice,
+            color = colors.primary
+        )
+
+        if (hasMonthlySuffix) {
+
+            Text(
+                text = "/month",
+                style = typography.PriceSuffix,
+                color = colors.onSurface
+            )
+        }
+    }
+}
+
+// =====================================
+// RENTAL AVAILABILITY BADGE
+// =====================================
+
+@Composable
+private fun RentalAvailabilityBadge(
+    availableSpots: Int
+) {
+
+    val colors = MaterialTheme.colorScheme
+    val typography = StayMateTheme.typography
+    val dimensions = StayMateTheme.dimensions
+
+    val isAvailable = availableSpots > 0
+
+    val availabilityText = when {
+
+        availableSpots == 1 ->
+            "1 spot available"
+
+        availableSpots > 1 ->
+            "$availableSpots spots available"
+
+        else ->
+            "Fully occupied"
+    }
+
+    val badgeColor = if (isAvailable) {
+
+        colors.onTertiaryContainer
+
+    } else {
+
+        colors.onErrorContainer
+    }
+
+    Surface(
+
+        shape = StayMateTheme.shapes.Badge,
+
+        color = if (isAvailable) {
+
+            colors.tertiaryContainer
+
+        } else {
+
+            colors.errorContainer
+        },
+
+        border = BorderStroke(
+            dimensions.BorderWidth,
+            badgeColor.copy(alpha = 0.4f)
+        )
+    ) {
+
+        Row(
+            modifier = Modifier.padding(
+                horizontal = 7.dp,
+                vertical = dimensions.BadgeVerticalPadding
+            ),
+
+            verticalAlignment = Alignment.CenterVertically,
+
+            horizontalArrangement = Arrangement.spacedBy(
+                dimensions.BadgeIconSpacing
+            )
+        ) {
+
+            Icon(
+                imageVector = if (isAvailable) {
+
+                    Icons.Default.CheckCircle
+
+                } else {
+
+                    Icons.Default.Block
+                },
+
+                contentDescription = null,
+                tint = badgeColor,
+
+                modifier = Modifier.size(
+                    dimensions.SmallIcon
+                )
+            )
+
+            Text(
+                text = availabilityText,
+                style = typography.Badge,
+                color = badgeColor
+            )
+        }
+    }
+}
 
 // =====================================
 // EXPANDABLE RENTAL DETAILS
@@ -503,25 +957,32 @@ fun RentalDetails(
     rental: Rental
 ) {
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 10.dp, bottom = 15.dp),
+    val colors = MaterialTheme.colorScheme
+    val dimensions = StayMateTheme.dimensions
 
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+
+        verticalArrangement =
+            Arrangement.spacedBy(dimensions.Space12)
     ) {
 
         Text(
             text = stringResource(R.string.details),
-            style = MaterialTheme.typography.titleMedium.stayMateSemiBold(),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = 5.dp)
+
+            style = MaterialTheme.typography
+                .titleMedium.stayMateSemiBold(),
+
+            color = colors.onSurface
         )
 
-        // BEDROOMS + BATHROOMS
+        // BEDROOMS AND BATHROOMS
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+            horizontalArrangement =
+                Arrangement.spacedBy(dimensions.Space10)
         ) {
 
             DetailItem(
@@ -539,10 +1000,13 @@ fun RentalDetails(
             )
         }
 
-        // HOUSEMATES + FURNISHING
+        // HOUSEMATES AND FURNISHING
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+            horizontalArrangement =
+                Arrangement.spacedBy(dimensions.Space10)
         ) {
 
             val occupantCount = rental.rooms.sumOf {
@@ -564,10 +1028,13 @@ fun RentalDetails(
             )
         }
 
-        // WI-FI + DEPOSIT
+        // WIFI AND DEPOSIT
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+            horizontalArrangement =
+                Arrangement.spacedBy(dimensions.Space10)
         ) {
 
             DetailItem(
@@ -587,7 +1054,6 @@ fun RentalDetails(
     }
 }
 
-
 // =====================================
 // REUSABLE DETAIL ITEM
 // =====================================
@@ -600,38 +1066,65 @@ fun DetailItem(
     modifier: Modifier = Modifier
 ) {
 
-    Row(
+    val colors = MaterialTheme.colorScheme
+    val dimensions = StayMateTheme.dimensions
+
+    Surface(
         modifier = modifier,
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+        shape = StayMateTheme.shapes.Card,
+
+        color = colors.secondaryContainer,
+
+        border = BorderStroke(
+            width = dimensions.BorderWidth,
+            color = colors.outline
+        )
     ) {
 
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(20.dp)
-        )
+        Row(
+            modifier = Modifier.padding(
+                dimensions.Space10
+            ),
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalAlignment = Alignment.Top,
+
+            horizontalArrangement =
+                Arrangement.spacedBy(dimensions.Space8)
         ) {
 
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.primary,
+
+                modifier = Modifier.size(
+                    dimensions.MediumIcon
+                )
             )
 
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+
+                verticalArrangement =
+                    Arrangement.spacedBy(dimensions.Space4)
+            ) {
+
+                Text(
+                    text = label,
+                    style = StayMateText12,
+                    color = colors.onSurfaceVariant
+                )
+
+                Text(
+                    text = value,
+                    style = StayMateSemiBold13,
+                    color = colors.onSurface
+                )
+            }
         }
     }
 }
-
 
 // =====================================
 // EXPAND / COLLAPSE BUTTON
@@ -643,27 +1136,63 @@ fun RentalItemButton(
     onClick: () -> Unit
 ) {
 
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(36.dp)
+    val colors = MaterialTheme.colorScheme
+    val typography = StayMateTheme.typography
+    val dimensions = StayMateTheme.dimensions
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(
+                vertical = dimensions.CompactButtonVerticalPadding
+            ),
+
+        horizontalArrangement = Arrangement.Center,
+
+        verticalAlignment = Alignment.CenterVertically
     ) {
+
+        Text(
+            text = if (expanded) {
+
+                "Hide Details"
+
+            } else {
+
+                "View Details"
+            },
+
+            style = typography.CompactButton,
+            color = colors.primary
+        )
+
+        Spacer(
+            modifier = Modifier.width(
+                dimensions.Space4
+            )
+        )
 
         Icon(
             imageVector = if (expanded) {
+
                 Icons.Default.ExpandLess
+
             } else {
+
                 Icons.Default.ExpandMore
             },
 
-            contentDescription = if (expanded) {
-                "Show Less"
-            } else {
-                "Show More"
-            }
+            contentDescription = null,
+
+            tint = colors.primary,
+
+            modifier = Modifier.size(
+                dimensions.InformationIcon
+            )
         )
     }
 }
-
 
 // =====================================
 // RENTAL LIST WITH SEARCH
@@ -677,29 +1206,99 @@ fun RInfo(
     onRentalClick: (Int) -> Unit = {}
 ) {
 
-    val filteredRentals = viewModel.rentals.filter { rental ->
+    val colors = MaterialTheme.colorScheme
+    val typography = StayMateTheme.typography
+    val dimensions = StayMateTheme.dimensions
 
-        rental.name.contains(
-            searchQuery.trim(),
-            ignoreCase = true
-        ) ||
+    val filteredRentals =
+        viewModel.rentals.filter { rental ->
 
-                rental.locationRange.contains(
-                    searchQuery.trim(),
-                    ignoreCase = true
-                )
-    }
+            rental.name.contains(
+                searchQuery.trim(),
+                ignoreCase = true
+            ) ||
+
+                    rental.locationRange.contains(
+                        searchQuery.trim(),
+                        ignoreCase = true
+                    )
+        }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxWidth(),
+
+        verticalArrangement =
+            Arrangement.spacedBy(dimensions.Space12)
     ) {
 
         if (filteredRentals.isEmpty()) {
 
-            Text(
-                text = "No rental listings found.",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            // EMPTY STATE
+
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+
+                shape = StayMateTheme.shapes.RentalCard,
+
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = colors.surface
+                ),
+
+                border = BorderStroke(
+                    dimensions.BorderWidth,
+                    colors.outline
+                )
+            ) {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(dimensions.Space24),
+
+                    horizontalAlignment =
+                        Alignment.CenterHorizontally,
+
+                    verticalArrangement =
+                        Arrangement.spacedBy(dimensions.Space10)
+                ) {
+
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(42.dp)
+                    )
+
+                    Text(
+                        text = "No rental listings found",
+
+                        style = typography.CardTitle.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+
+                        color = colors.onSurface,
+
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = if (searchQuery.isNotBlank()) {
+
+                            "Try another rental name or campus."
+
+                        } else {
+
+                            "Available rentals will appear here."
+                        },
+
+                        style = typography.Body,
+
+                        color = colors.onSurfaceVariant,
+
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
 
         } else {
 
@@ -719,7 +1318,6 @@ fun RInfo(
     }
 }
 
-
 // =====================================
 // PREVIEWS
 // =====================================
@@ -731,6 +1329,7 @@ fun StayMatePreview() {
     A212411_NurAinaNabiha_Norizal_Project2Theme(
         darkTheme = false
     ) {
+
         StayMatePreviewContent()
     }
 }
@@ -742,11 +1341,13 @@ fun StayMateDarkThemePreview() {
     A212411_NurAinaNabiha_Norizal_Project2Theme(
         darkTheme = true
     ) {
+
         StayMatePreviewContent()
     }
 }
 
 @Composable
 private fun StayMatePreviewContent() {
+
     Text("StayMate Home Preview")
 }

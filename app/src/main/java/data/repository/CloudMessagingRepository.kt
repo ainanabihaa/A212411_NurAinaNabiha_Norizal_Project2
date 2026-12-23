@@ -31,6 +31,38 @@ class CloudMessagingRepository {
     // GENERATE CONVERSATION ID
     // =====================================
 
+    // =====================================
+// SYNCHRONIZE PARTICIPANT EMAIL
+// =====================================
+
+    fun synchronizeParticipantEmail(
+        conversation: CloudConversation,
+        uid: String,
+        email: String
+    ): Task<Void> {
+
+        require(auth.currentUser?.uid == uid)
+
+        require(conversation.id.isNotBlank())
+
+        require(email.isNotBlank())
+
+        val field = when (uid) {
+
+            conversation.ownerUid -> "ownerEmail"
+
+            conversation.tenantUid -> "tenantEmail"
+
+            else -> throw IllegalArgumentException(
+                "User is not a conversation participant."
+            )
+        }
+
+        return conversations
+            .document(conversation.id)
+            .update(field, email)
+    }
+
     fun generateConversationId(
         rentalId: String,
         tenantUid: String

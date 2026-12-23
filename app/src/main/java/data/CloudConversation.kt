@@ -27,5 +27,11 @@ data class CloudConversation(
     val createdAt: Timestamp? = null,
 
     @ServerTimestamp
-    val updatedAt: Timestamp? = null
+    val updatedAt: Timestamp? = null,
+
+    // PARTICIPANT EMAILS
+
+    val ownerEmail: String = "",
+
+    val tenantEmail: String = ""
 )
