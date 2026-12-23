@@ -18,7 +18,7 @@ object RetrofitClient {
         "https://nominatim.openstreetmap.org/"
 
     private const val OVERPASS_BASE_URL =
-        "https://overpass.private.coffee/api/"
+        "https://overpass-api.de/api/"
 
     private const val OVERPASS_FALLBACK_BASE_URL =
         "https://maps.vk.com/osm/tools/overpass/api/"

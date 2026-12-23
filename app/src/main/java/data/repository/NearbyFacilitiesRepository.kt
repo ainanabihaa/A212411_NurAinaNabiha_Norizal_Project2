@@ -7,10 +7,13 @@ import com.example.a212411_nurainanabiha_norizal_Project2.data.NearbyFacility
 import com.example.a212411_nurainanabiha_norizal_Project2.data.remote.RetrofitClient
 import com.example.a212411_nurainanabiha_norizal_Project2.data.remote.model.OverpassResponse
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
 import retrofit2.HttpException
+import java.io.IOException
 
 class NearbyFacilitiesRepository {
 
@@ -58,6 +61,7 @@ class NearbyFacilitiesRepository {
         }
 
         // Cache is based on property coordinates.
+
         val cacheKey = "$latitude,$longitude"
 
         val cached = cache[cacheKey]
@@ -77,11 +81,16 @@ class NearbyFacilitiesRepository {
         }
 
         // Remove expired cache entries.
+
         cache.entries.removeAll { entry ->
 
             System.currentTimeMillis() -
                     entry.value.savedAt >= cacheDuration
         }
+
+        // =====================================
+        // OVERPASS QUERY
+        // =====================================
 
         val query = """
             [out:json][timeout:25];
@@ -115,17 +124,14 @@ class NearbyFacilitiesRepository {
 
         val response = requestFacilities(query)
 
-        if (!response.remark.isNullOrBlank()) {
-
-            throw IllegalStateException(
-                "The facility search returned an incomplete response."
-            )
-        }
-
         val elements = response.elements
-            ?: throw IllegalStateException(
+            ?: throw IOException(
                 "Invalid facility response."
             )
+
+        // =====================================
+        // MAP API RESPONSE TO FACILITY MODEL
+        // =====================================
 
         val facilities = elements.mapNotNull { element ->
 
@@ -204,6 +210,10 @@ class NearbyFacilitiesRepository {
             it.distanceKm
         }
 
+        // =====================================
+        // CACHE SUCCESSFUL RESULTS
+        // =====================================
+
         cache[cacheKey] = CacheEntry(
             facilities = facilities,
             savedAt = System.currentTimeMillis()
@@ -218,6 +228,31 @@ class NearbyFacilitiesRepository {
     }
 
     // =====================================
+    // VALIDATE API RESPONSE
+    // =====================================
+
+    private fun validateResponse(
+        response: OverpassResponse
+    ): OverpassResponse {
+
+        if (!response.remark.isNullOrBlank()) {
+
+            throw IOException(
+                "Incomplete Overpass response: ${response.remark}"
+            )
+        }
+
+        if (response.elements == null) {
+
+            throw IOException(
+                "Overpass response does not contain elements."
+            )
+        }
+
+        return response
+    }
+
+    // =====================================
     // CONTROLLED SERVER FALLBACK
     // =====================================
 
@@ -225,39 +260,62 @@ class NearbyFacilitiesRepository {
         query: String
     ): OverpassResponse {
 
-        return try {
+        try {
 
             Log.d(
                 "StayMateFacilities",
                 "Requesting primary Overpass server."
             )
 
-            primaryApi.getNearbyFacilities(query)
+            val response = primaryApi
+                .getNearbyFacilities(query)
+
+            return validateResponse(response)
+
+        } catch (e: CancellationException) {
+
+            throw e
 
         } catch (e: HttpException) {
 
             Log.w(
                 "StayMateFacilities",
-                "Primary server HTTP error: ${e.code()}"
+                "Primary server HTTP error: ${e.code()}",
+                e
             )
 
-            // Only use fallback for server-side errors.
             // Do not bypass rate limits or access restrictions.
+
             if (e.code() !in listOf(500, 502, 503, 504)) {
 
                 throw e
             }
 
-            // Brief delay before attempting fallback.
-            delay(2000L)
+        } catch (e: IOException) {
 
-            Log.d(
+            // Includes connection errors, timeouts
+            // and malformed JSON responses.
+
+            Log.w(
                 "StayMateFacilities",
-                "Requesting fallback Overpass server."
+                "Primary server network or response error.",
+                e
             )
-
-            fallbackApi.getNearbyFacilities(query)
         }
+
+        // Brief delay before attempting fallback.
+
+        delay(2000L)
+
+        Log.d(
+            "StayMateFacilities",
+            "Requesting fallback Overpass server."
+        )
+
+        val fallbackResponse =
+            fallbackApi.getNearbyFacilities(query)
+
+        return validateResponse(fallbackResponse)
     }
 
     // =====================================

@@ -162,12 +162,6 @@ fun RentalDetailScreen(
             color = MaterialTheme.colorScheme.primary
         )
 
-        Text(
-            text = rental.rentalPrice,
-            style = MaterialTheme.typography.titleLarge.stayMateSemiBold(),
-            color = MaterialTheme.colorScheme.primary
-        )
-
         // =====================================
         // NEARBY FACILITIES BUTTON
         // =====================================

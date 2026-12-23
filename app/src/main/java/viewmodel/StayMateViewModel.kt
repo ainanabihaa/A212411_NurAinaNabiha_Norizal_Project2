@@ -41,7 +41,13 @@ import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.SavedR
 import com.example.a212411_nurainanabiha_norizal_Project2.data.mapper.toSavedRentalModel
 import kotlinx.coroutines.flow.collectLatest
 import com.google.firebase.firestore.FirebaseFirestoreException
-
+import com.google.firebase.firestore.FirebaseFirestore
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.CloudMessagingRepository
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.CloudInvitationRepository
+import com.example.a212411_nurainanabiha_norizal_Project2.data.CloudInvitation
+import com.example.a212411_nurainanabiha_norizal_Project2.data.CloudTenancy
+import com.example.a212411_nurainanabiha_norizal_Project2.data.repository.CloudLeaveRequestRepository
+import com.google.android.gms.tasks.Task
 
 // Rental enquiry visible to the house representative
 data class OwnerRentalEnquiry(
@@ -61,6 +67,12 @@ class StayMateViewModel(
     // =====================================
 
     private val cloudRentalRepository = CloudRentalRepository()
+
+    private val cloudMessagingRepository =
+        CloudMessagingRepository()
+
+    private val cloudInvitationRepository =
+        CloudInvitationRepository()
 
     private val savedRentalRepository =
         SavedRentalRepository(context)
@@ -309,6 +321,37 @@ class StayMateViewModel(
     // TENANT INVITATIONS
     // =====================================
 
+    // =====================================
+// CLOUD TENANT INVITATIONS
+// =====================================
+
+    var cloudInvitations by mutableStateOf<
+            List<CloudInvitation>
+            >(emptyList())
+        private set
+
+    var activeCloudTenancy by mutableStateOf<
+            CloudTenancy?
+            >(null)
+        private set
+
+    var isInvitationLoading by mutableStateOf(false)
+        private set
+
+    var isInvitationBusy by mutableStateOf(false)
+        private set
+
+    var invitationError by mutableStateOf("")
+        private set
+
+    private var invitationJob:
+            kotlinx.coroutines.Job? = null
+
+    private var tenancyJob:
+            kotlinx.coroutines.Job? = null
+
+    private var invitationSessionVersion = 0L
+
     var invitations by mutableStateOf<List<TenantInvitation>>(
         emptyList()
     )
@@ -322,6 +365,302 @@ class StayMateViewModel(
         emptyList()
     )
         private set
+
+    // =====================================
+    // CLOUD LEAVE REQUESTS
+    // =====================================
+
+    private val cloudLeaveRequestRepository =
+        CloudLeaveRequestRepository()
+
+    var cloudLeaveRequests by mutableStateOf<List<CloudLeaveRequest>>(
+        emptyList()
+    )
+        private set
+
+    var isLeaveRequestLoading by mutableStateOf(false)
+        private set
+
+    var isLeaveRequestBusy by mutableStateOf(false)
+        private set
+
+    var leaveRequestError by mutableStateOf("")
+        private set
+
+    private var leaveRequestJob: Job? = null
+
+    private var leaveRequestSessionVersion = 0L
+
+    fun observeCloudLeaveRequests() {
+
+        clearCloudLeaveRequests()
+
+        val uid = currentUserUid ?: return
+
+        if (authRepository.currentUser?.uid != uid) return
+
+        isLeaveRequestLoading = true
+
+        leaveRequestJob = viewModelScope.launch {
+
+            try {
+
+                cloudLeaveRequestRepository
+                    .observeLeaveRequests(uid)
+                    .collect { requests ->
+
+                        if (
+                            currentUserUid == uid &&
+                            authRepository.currentUser?.uid == uid
+                        ) {
+
+                            cloudLeaveRequests = requests.filter {
+                                it.ownerUid == uid ||
+                                        it.tenantUid == uid
+                            }
+
+                            isLeaveRequestLoading = false
+                            leaveRequestError = ""
+                        }
+                    }
+
+            } catch (e: CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                if (currentUserUid == uid) {
+
+                    cloudLeaveRequests = emptyList()
+                    isLeaveRequestLoading = false
+                    leaveRequestError =
+                        "Unable to load leave requests."
+                }
+
+                android.util.Log.e(
+                    "StayMateLeave",
+                    "Leave request listener failed.",
+                    e
+                )
+            }
+        }
+    }
+
+    private fun clearCloudLeaveRequests() {
+
+        leaveRequestSessionVersion++
+
+        leaveRequestJob?.cancel()
+        leaveRequestJob = null
+
+        cloudLeaveRequests = emptyList()
+        isLeaveRequestLoading = false
+        isLeaveRequestBusy = false
+        leaveRequestError = ""
+    }
+
+    fun myPendingCloudLeaveRequest(): CloudLeaveRequest? {
+
+        val uid = currentUserUid ?: return null
+
+        if (authRepository.currentUser?.uid != uid) return null
+
+        val tenancy = activeCloudTenancy ?: return null
+
+        return cloudLeaveRequests.firstOrNull {
+
+            it.tenantUid == uid &&
+                    it.invitationId == tenancy.invitationId &&
+                    it.rentalId == tenancy.rentalId &&
+                    it.roomId == tenancy.roomId &&
+                    it.status == "PENDING"
+        }
+    }
+
+    fun pendingCloudLeaveRequestsForRoom(
+        rentalId: Int,
+        roomId: Int
+    ): List<CloudLeaveRequest> {
+
+        val uid = currentUserUid ?: return emptyList()
+
+        if (authRepository.currentUser?.uid != uid) {
+            return emptyList()
+        }
+
+        val rental = getRental(rentalId)
+            ?: return emptyList()
+
+        if (rental.ownerUid != uid || rental.isDemo) {
+            return emptyList()
+        }
+
+        return cloudLeaveRequests.filter {
+
+            it.ownerUid == uid &&
+                    it.rentalId == rental.cloudId &&
+                    it.roomId == roomId &&
+                    it.status == "PENDING"
+        }
+    }
+
+    private fun runCloudLeaveAction(
+        action: () -> Task<String>,
+        onResult: (String) -> Unit
+    ) {
+
+        val uid = currentUserUid ?: return
+
+        if (authRepository.currentUser?.uid != uid) return
+
+        if (isLeaveRequestBusy) return
+
+        val session = leaveRequestSessionVersion
+
+        isLeaveRequestBusy = true
+        leaveRequestError = ""
+
+        try {
+
+            action()
+                .addOnSuccessListener { result ->
+
+                    if (
+                        currentUserUid == uid &&
+                        authRepository.currentUser?.uid == uid &&
+                        leaveRequestSessionVersion == session
+                    ) {
+
+                        isLeaveRequestBusy = false
+                        onResult(result)
+                    }
+                }
+                .addOnFailureListener { error ->
+
+                    if (
+                        currentUserUid == uid &&
+                        authRepository.currentUser?.uid == uid &&
+                        leaveRequestSessionVersion == session
+                    ) {
+
+                        isLeaveRequestBusy = false
+
+                        leaveRequestError =
+                            "Unable to complete leave request."
+
+                        android.util.Log.e(
+                            "StayMateLeave",
+                            "Leave request action failed.",
+                            error
+                        )
+
+                        onResult(leaveRequestError)
+                    }
+                }
+
+        } catch (e: Exception) {
+
+            isLeaveRequestBusy = false
+
+            leaveRequestError =
+                "Unable to complete leave request."
+
+            onResult(leaveRequestError)
+        }
+    }
+
+    fun sendCloudLeaveRequest(
+        reason: String,
+        onResult: (String) -> Unit
+    ) {
+
+        if (activeCloudTenancy == null) {
+
+            onResult("No active tenancy found.")
+            return
+        }
+
+        if (isLeaveRequestLoading || leaveRequestError.isNotBlank()) {
+
+            onResult("Leave request information unavailable.")
+            return
+        }
+
+        if (myPendingCloudLeaveRequest() != null) {
+
+            onResult("You already have a pending leave request.")
+            return
+        }
+
+        if (reason.trim().length !in 1..500) {
+
+            onResult("Please enter a valid reason.")
+            return
+        }
+
+        runCloudLeaveAction(
+            action = {
+                cloudLeaveRequestRepository.sendLeaveRequest(reason)
+            },
+            onResult = onResult
+        )
+    }
+
+    fun respondToCloudLeaveRequest(
+        requestId: String,
+        approve: Boolean,
+        onResult: (String) -> Unit
+    ) {
+
+        val uid = currentUserUid ?: return
+
+        val request = cloudLeaveRequests.firstOrNull {
+
+            it.id == requestId &&
+                    it.ownerUid == uid &&
+                    it.status == "PENDING"
+        }
+
+        if (request == null) {
+
+            onResult("Leave request unavailable.")
+            return
+        }
+
+        runCloudLeaveAction(
+            action = {
+                cloudLeaveRequestRepository.respondToLeaveRequest(
+                    requestId,
+                    approve
+                )
+            },
+            onResult = onResult
+        )
+    }
+
+    fun cancelCloudLeaveRequest(
+        requestId: String,
+        onResult: (String) -> Unit
+    ) {
+
+        val request = myPendingCloudLeaveRequest()
+
+        if (request?.id != requestId) {
+
+            onResult("Leave request unavailable.")
+            return
+        }
+
+        runCloudLeaveAction(
+            action = {
+                cloudLeaveRequestRepository.cancelLeaveRequest(
+                    requestId
+                )
+            },
+            onResult = onResult
+        )
+    }
 
     // =====================================
     // INITIAL DEMO ACCOUNTS
@@ -1414,6 +1753,9 @@ class StayMateViewModel(
 
                 migrateLegacyFavorites()
                 refreshSavedRentalCache()
+                observeCloudConversations()
+                observeCloudInvitations()
+                observeCloudLeaveRequests()
 
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1454,6 +1796,9 @@ class StayMateViewModel(
 
         isAuthLoading = false
         authError = message
+        clearCloudMessaging()
+        clearCloudInvitations()
+        clearCloudLeaveRequests()
     }
 
     // =====================================
@@ -1469,6 +1814,9 @@ class StayMateViewModel(
 
         authError = ""
         isAuthLoading = false
+        clearCloudMessaging()
+        clearCloudInvitations()
+        clearCloudLeaveRequests()
     }
 
     // =====================================
@@ -1703,6 +2051,255 @@ class StayMateViewModel(
     }
 
     // =====================================
+    // EDIT RENTAL LISTING
+    // =====================================
+
+    // Determine whether the current account can edit a listing.
+    fun canEditRental(rental: Rental): Boolean {
+
+        val uid = currentUserUid ?: return false
+
+        return authRepository.currentUser?.uid == uid &&
+                isRentalDataServerConfirmed &&
+                !rental.isDemo &&
+                rental.cloudId.isNotBlank() &&
+                rental.ownerUid == uid
+    }
+
+    // =====================================
+// SAFE DELETE RENTAL LISTING
+// =====================================
+
+    fun rentalDeletionBlockReason(rental: Rental): String? {
+
+        if (!canEditRental(rental)) {
+            return "This listing cannot be deleted right now."
+        }
+
+        if (rental.rooms.isEmpty()) {
+            return "Invalid room information."
+        }
+
+        if (rental.rooms.any { it.occupiedCount > 0 }) {
+            return "Cannot delete a listing with active tenants."
+        }
+
+        if (isInvitationLoading ||
+            invitationError.isNotBlank()
+        ) {
+            return "Unable to verify tenant invitations."
+        }
+
+        val hasActiveInvitations = cloudInvitations.any {
+
+            it.rentalId == rental.cloudId &&
+                    it.status in listOf("PENDING", "ACCEPTED")
+        }
+
+        if (hasActiveInvitations) {
+            return "Resolve all active tenant invitations first."
+        }
+
+        return null
+    }
+
+    fun deleteCloudRental(
+        rentalId: Int,
+        onResult: (String) -> Unit
+    ) {
+
+        val uid = currentUserUid
+
+        if (uid == null) {
+            onResult("Please log in first.")
+            return
+        }
+
+        val rental = getRental(rentalId)
+
+        if (rental == null) {
+            onResult("Rental listing no longer exists.")
+            return
+        }
+
+        val blockReason = rentalDeletionBlockReason(rental)
+
+        if (blockReason != null) {
+            onResult(blockReason)
+            return
+        }
+
+        cloudRentalRepository
+            .deleteRental(rental.cloudId, uid)
+            .addOnSuccessListener {
+
+                if (
+                    currentUserUid == uid &&
+                    authRepository.currentUser?.uid == uid
+                ) {
+                    onResult("Listing deleted successfully.")
+                }
+            }
+            .addOnFailureListener { error ->
+
+                android.util.Log.e(
+                    "StayMateCloud",
+                    "Failed to delete rental listing",
+                    error
+                )
+
+                if (
+                    currentUserUid == uid &&
+                    authRepository.currentUser?.uid == uid
+                ) {
+                    onResult("Unable to delete listing.")
+                }
+            }
+    }
+
+    // Update editable rental information without replacing
+// the original Firestore document.
+    suspend fun updateRental(
+        rentalId: Int,
+        updatedRental: Rental
+    ): Boolean {
+
+        val uid = currentUserUid ?: return false
+
+        val existingRental = getRental(rentalId)
+            ?: return false
+
+        if (!canEditRental(existingRental)) {
+            return false
+        }
+
+        // Verify that the edited listing matches the original.
+        if (updatedRental.cloudId != existingRental.cloudId) {
+            return false
+        }
+
+        // Validate editable property information.
+        if (
+            updatedRental.name.isBlank() ||
+            updatedRental.name.length > 150 ||
+            updatedRental.locationRange.isBlank() ||
+            updatedRental.address.isBlank() ||
+            updatedRental.rentalPrice.isBlank() ||
+            updatedRental.bathrooms.isBlank() ||
+            updatedRental.deposit.isBlank() ||
+            updatedRental.furnishing.isBlank() ||
+            updatedRental.wifi.isBlank() ||
+            !DistanceUtils.isValidLocation(
+                updatedRental.latitude,
+                updatedRental.longitude
+            )
+        ) {
+            return false
+        }
+
+        val latitude = updatedRental.latitude ?: return false
+        val longitude = updatedRental.longitude ?: return false
+
+        // Only update fields that are allowed to be edited.
+        val updates = mapOf<String, Any>(
+
+            "name" to updatedRental.name.trim(),
+
+            "locationRange" to
+                    updatedRental.locationRange.trim(),
+
+            "rentalPrice" to updatedRental.rentalPrice,
+
+            "bathrooms" to updatedRental.bathrooms,
+
+            "furnishing" to updatedRental.furnishing,
+
+            "wifi" to updatedRental.wifi,
+
+            "deposit" to updatedRental.deposit,
+
+            "address" to updatedRental.address.trim(),
+
+            "latitude" to latitude,
+
+            "longitude" to longitude
+        )
+
+        return try {
+
+            val firestore = FirebaseFirestore.getInstance()
+
+            val document = firestore
+                .collection("rentals")
+                .document(existingRental.cloudId)
+
+            suspendCancellableCoroutine<Boolean> { continuation ->
+
+                firestore.runTransaction { transaction ->
+
+                    val snapshot = transaction.get(document)
+
+                    check(snapshot.exists()) {
+                        "Rental listing no longer exists."
+                    }
+
+                    check(
+                        snapshot.getString("ownerUid") == uid &&
+                                snapshot.getBoolean("isDemo") == false &&
+                                authRepository.currentUser?.uid == uid
+                    ) {
+                        "Unauthorized rental update."
+                    }
+
+                    transaction.update(document, updates)
+
+                    true
+
+                }.addOnSuccessListener {
+
+                    android.util.Log.d(
+                        "StayMateCloud",
+                        "Rental updated: ${existingRental.cloudId}"
+                    )
+
+                    if (continuation.isActive) {
+                        continuation.resume(
+                            currentUserUid == uid &&
+                                    authRepository.currentUser?.uid == uid
+                        )
+                    }
+
+                }.addOnFailureListener { error ->
+
+                    android.util.Log.e(
+                        "StayMateCloud",
+                        "Failed to update rental",
+                        error
+                    )
+
+                    if (continuation.isActive) {
+                        continuation.resume(false)
+                    }
+                }
+            }
+
+        } catch (e: CancellationException) {
+
+            throw e
+
+        } catch (e: Exception) {
+
+            android.util.Log.e(
+                "StayMateCloud",
+                "Unable to update rental listing",
+                e
+            )
+
+            false
+        }
+    }
+
+    // =====================================
     // ACTIVE MY STAY
     // =====================================
 
@@ -1710,20 +2307,35 @@ class StayMateViewModel(
         username: String
     ): Pair<Rental, Room>? {
 
-        for (rental in rentals) {
-            for (room in rental.rooms) {
+        val uid = currentUserUid
+            ?: return null
 
-                val found = room.occupantUsernames.any {
-                    it.equals(username, ignoreCase = true)
-                }
-
-                if (found) {
-                    return rental to room
-                }
-            }
+        if (
+            authRepository.currentUser?.uid != uid ||
+            username != userName
+        ) {
+            return null
         }
 
-        return null
+        val tenancy = activeCloudTenancy
+            ?: return null
+
+        if (
+            tenancy.tenantUid != uid ||
+            tenancy.status != "ACTIVE"
+        ) {
+            return null
+        }
+
+        val rental = rentals.firstOrNull {
+            it.cloudId == tenancy.rentalId
+        } ?: return null
+
+        val room = rental.rooms.firstOrNull {
+            it.id == tenancy.roomId
+        } ?: return null
+
+        return rental to room
     }
 
     // =====================================
@@ -1737,6 +2349,398 @@ class StayMateViewModel(
         return !rental.isDemo &&
                 rental.ownerUid.isNotBlank() &&
                 rental.ownerUid == uid
+    }
+
+    // =====================================
+// OBSERVE CLOUD INVITATIONS
+// =====================================
+
+    fun observeCloudInvitations() {
+
+        val uid = currentUserUid ?: return
+
+        if (authRepository.currentUser?.uid != uid) {
+            return
+        }
+
+        clearCloudInvitations()
+
+        isInvitationLoading = true
+
+        invitationJob = viewModelScope.launch {
+
+            try {
+
+                cloudInvitationRepository
+                    .observeInvitations(uid)
+                    .collect { result ->
+
+                        if (
+                            currentUserUid == uid &&
+                            authRepository.currentUser?.uid == uid
+                        ) {
+                            cloudInvitations = result.filter {
+                                it.ownerUid == uid ||
+                                        it.tenantUid == uid
+                            }
+
+                            isInvitationLoading = false
+                            invitationError = ""
+                        }
+                    }
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                cloudInvitations = emptyList()
+                isInvitationLoading = false
+                invitationError = "Unable to load invitations."
+
+                android.util.Log.e(
+                    "StayMateInvitation",
+                    "Invitation listener failed",
+                    e
+                )
+            }
+        }
+
+        tenancyJob = viewModelScope.launch {
+
+            try {
+
+                cloudInvitationRepository
+                    .observeMyTenancy(uid)
+                    .collect { tenancy ->
+
+                        if (
+                            currentUserUid == uid &&
+                            authRepository.currentUser?.uid == uid
+                        ) {
+                            activeCloudTenancy = tenancy
+                        }
+                    }
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                activeCloudTenancy = null
+
+                android.util.Log.e(
+                    "StayMateInvitation",
+                    "Tenancy listener failed",
+                    e
+                )
+            }
+        }
+    }
+
+    private fun clearCloudInvitations() {
+
+        invitationSessionVersion++
+
+        invitationJob?.cancel()
+        tenancyJob?.cancel()
+
+        invitationJob = null
+        tenancyJob = null
+
+        cloudInvitations = emptyList()
+        activeCloudTenancy = null
+
+        isInvitationLoading = false
+        isInvitationBusy = false
+        invitationError = ""
+    }
+
+    // =====================================
+// ELIGIBLE TENANTS FROM CONVERSATIONS
+// =====================================
+
+    fun getEligibleTenants(
+        rentalId: Int
+    ): List<CloudConversation> {
+
+        val uid = currentUserUid
+            ?: return emptyList()
+
+        val rental = getRental(rentalId)
+            ?: return emptyList()
+
+        if (
+            authRepository.currentUser?.uid != uid ||
+            rental.isDemo ||
+            rental.ownerUid != uid
+        ) {
+            return emptyList()
+        }
+
+        return myCloudConversations.filter { conversation ->
+
+            conversation.rentalId == rental.cloudId &&
+                    conversation.ownerUid == uid &&
+                    conversation.tenantUid != uid &&
+
+                    cloudInvitations.none { invitation ->
+
+                        invitation.conversationId == conversation.id &&
+
+                                invitation.status in listOf(
+                            "PENDING",
+                            "ACCEPTED"
+                        )
+                    }
+
+        }.distinctBy {
+            it.tenantUid
+        }
+    }
+
+// =====================================
+// INCOMING CLOUD INVITATIONS
+// =====================================
+
+    fun pendingCloudInvitations():
+            List<CloudInvitation> {
+
+        val uid = currentUserUid
+            ?: return emptyList()
+
+        if (authRepository.currentUser?.uid != uid) {
+            return emptyList()
+        }
+
+        return cloudInvitations.filter {
+
+            it.tenantUid == uid &&
+                    it.status == "PENDING"
+        }
+    }
+
+// =====================================
+// ROOM CLOUD INVITATIONS
+// =====================================
+
+    fun pendingCloudInvitationsForRoom(
+        rentalId: Int,
+        roomId: Int
+    ): List<CloudInvitation> {
+
+        val uid = currentUserUid
+            ?: return emptyList()
+
+        val rental = getRental(rentalId)
+            ?: return emptyList()
+
+        if (
+            authRepository.currentUser?.uid != uid ||
+            rental.ownerUid != uid
+        ) {
+            return emptyList()
+        }
+
+        return cloudInvitations.filter {
+
+            it.ownerUid == uid &&
+                    it.rentalId == rental.cloudId &&
+                    it.roomId == roomId &&
+                    it.status == "PENDING"
+        }
+    }
+
+    // =====================================
+// EXECUTE CLOUD INVITATION ACTION
+// =====================================
+
+    private fun runInvitationAction(
+        action: () -> com.google.android.gms.tasks.Task<String>,
+        successMessage: String? = null,
+        onResult: (String) -> Unit
+    ) {
+
+        val uid = currentUserUid ?: return
+
+        if (
+            authRepository.currentUser?.uid != uid ||
+            isInvitationBusy
+        ) {
+            return
+        }
+
+        val session = invitationSessionVersion
+
+        isInvitationBusy = true
+        invitationError = ""
+
+        try {
+
+            action()
+
+                .addOnSuccessListener { result ->
+
+                    if (
+                        currentUserUid == uid &&
+                        authRepository.currentUser?.uid == uid &&
+                        invitationSessionVersion == session
+                    ) {
+
+                        isInvitationBusy = false
+
+                        onResult(
+                            successMessage ?: result
+                        )
+                    }
+                }
+
+                .addOnFailureListener { error ->
+
+                    if (
+                        currentUserUid == uid &&
+                        authRepository.currentUser?.uid == uid &&
+                        invitationSessionVersion == session
+                    ) {
+
+                        isInvitationBusy = false
+
+                        invitationError =
+                            "Unable to complete invitation action."
+
+                        android.util.Log.e(
+                            "StayMateInvitation",
+                            "Invitation action failed",
+                            error
+                        )
+
+                        onResult(invitationError)
+                    }
+                }
+
+        } catch (e: Exception) {
+
+            isInvitationBusy = false
+
+            invitationError =
+                "Unable to complete invitation action."
+
+            onResult(invitationError)
+        }
+    }
+
+// =====================================
+// SEND CLOUD INVITATION
+// =====================================
+
+    fun sendCloudInvitation(
+        rentalId: Int,
+        roomId: Int,
+        conversationId: String,
+        onResult: (String) -> Unit
+    ) {
+
+        val rental = getRental(rentalId)
+
+        if (
+            rental == null ||
+            !canManage(rental) ||
+            !isRentalDataServerConfirmed
+        ) {
+
+            onResult("Rental information unavailable.")
+            return
+        }
+
+        val room = rental.rooms.find {
+            it.id == roomId
+        }
+
+        if (room == null || room.isFull) {
+
+            onResult("This room is unavailable.")
+            return
+        }
+
+        val eligible = getEligibleTenants(rentalId)
+            .any {
+                it.id == conversationId
+            }
+
+        if (!eligible) {
+
+            onResult("This tenant is not eligible.")
+            return
+        }
+
+        runInvitationAction(
+            action = {
+
+                cloudInvitationRepository.sendInvitation(
+                    conversationId = conversationId,
+                    roomId = roomId
+                )
+            },
+
+            successMessage = "Invitation sent.",
+
+            onResult = onResult
+        )
+    }
+
+// =====================================
+// RESPOND TO CLOUD INVITATION
+// =====================================
+
+    fun respondToCloudInvitation(
+        invitationId: String,
+        accept: Boolean,
+        onResult: (String) -> Unit
+    ) {
+
+        if (accept && activeCloudTenancy != null) {
+
+            onResult(
+                "You already have an active My Stay."
+            )
+
+            return
+        }
+
+        runInvitationAction(
+            action = {
+
+                cloudInvitationRepository
+                    .respondToInvitation(
+                        invitationId,
+                        accept
+                    )
+            },
+
+            onResult = onResult
+        )
+    }
+
+    // =====================================
+    // CANCEL CLOUD INVITATION
+    // =====================================
+
+    fun cancelCloudInvitation(
+        invitationId: String,
+        onResult: (String) -> Unit
+    ) {
+
+        runInvitationAction(
+            action = {
+
+                cloudInvitationRepository
+                    .cancelInvitation(invitationId)
+            },
+
+            onResult = onResult
+        )
     }
 
     // =====================================
@@ -2320,6 +3324,428 @@ class StayMateViewModel(
         return "Leave request approved. " +
                 "${request.tenantUsername} has been removed from " +
                 "${rental.name}."
+    }
+
+    // =====================================
+// REAL-TIME CLOUD MESSAGING
+// =====================================
+
+    var cloudConversations by mutableStateOf<List<CloudConversation>>(
+        emptyList()
+    )
+        private set
+
+    var cloudMessages by mutableStateOf<List<CloudMessage>>(
+        emptyList()
+    )
+        private set
+
+    var isMessagingLoading by mutableStateOf(false)
+        private set
+
+    var isChatLoading by mutableStateOf(false)
+        private set
+
+    var isSendingMessage by mutableStateOf(false)
+        private set
+
+    var messagingError by mutableStateOf("")
+        private set
+
+    var chatError by mutableStateOf("")
+        private set
+
+    private var conversationJob: kotlinx.coroutines.Job? = null
+
+    private var messageJob: kotlinx.coroutines.Job? = null
+
+    private var activeConversationId: String? = null
+
+    private var messagingAccountUid: String? = null
+
+    private var messagingSessionVersion = 0L
+
+// Only expose conversations belonging to the current account.
+
+    val myCloudConversations: List<CloudConversation>
+        get() {
+
+            val uid = currentUserUid ?: return emptyList()
+
+            if (authRepository.currentUser?.uid != uid) {
+                return emptyList()
+            }
+
+            return cloudConversations.filter {
+                uid in it.participantUids
+            }
+        }
+
+// =====================================
+// OBSERVE CONVERSATION INBOX
+// =====================================
+
+    fun observeCloudConversations() {
+
+        val uid = currentUserUid ?: return
+
+        if (authRepository.currentUser?.uid != uid) {
+            return
+        }
+
+        conversationJob?.cancel()
+
+        if (messagingAccountUid != uid) {
+
+            clearCloudMessaging()
+
+            messagingAccountUid = uid
+        }
+
+        isMessagingLoading = true
+        messagingError = ""
+
+        conversationJob = viewModelScope.launch {
+
+            try {
+
+                cloudMessagingRepository
+                    .observeConversations(uid)
+                    .collect { conversations ->
+
+                        if (
+                            currentUserUid == uid &&
+                            authRepository.currentUser?.uid == uid
+                        ) {
+
+                            cloudConversations = conversations
+
+                            isMessagingLoading = false
+                        }
+                    }
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                if (currentUserUid == uid) {
+
+                    isMessagingLoading = false
+
+                    messagingError =
+                        "Unable to load conversations."
+                }
+            }
+        }
+    }
+
+// =====================================
+// OBSERVE INDIVIDUAL CONVERSATION
+// =====================================
+
+    fun observeCloudMessages(conversationId: String) {
+
+        val uid = currentUserUid ?: return
+
+        if (authRepository.currentUser?.uid != uid) {
+            return
+        }
+
+        stopObservingCloudMessages()
+
+        activeConversationId = conversationId
+
+        isChatLoading = true
+
+        chatError = ""
+
+        messageJob = viewModelScope.launch {
+
+            try {
+
+                cloudMessagingRepository
+                    .observeMessages(conversationId, uid)
+                    .collect { messages ->
+
+                        if (
+                            currentUserUid == uid &&
+                            authRepository.currentUser?.uid == uid &&
+                            activeConversationId == conversationId
+                        ) {
+
+                            cloudMessages = messages
+
+                            isChatLoading = false
+                        }
+                    }
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                if (
+                    currentUserUid == uid &&
+                    activeConversationId == conversationId
+                ) {
+
+                    cloudMessages = emptyList()
+
+                    isChatLoading = false
+
+                    chatError =
+                        "Unable to load this conversation."
+                }
+            }
+        }
+    }
+
+// =====================================
+// FIND EXISTING CONVERSATION
+// =====================================
+
+    fun findCloudConversation(
+        rentalId: String
+    ): CloudConversation? {
+
+        val uid = currentUserUid ?: return null
+
+        return myCloudConversations.firstOrNull {
+
+            it.rentalId == rentalId &&
+                    it.tenantUid == uid
+        }
+    }
+
+// =====================================
+// SEND FIRST REAL MESSAGE
+// =====================================
+
+    fun sendFirstCloudMessage(
+        rentalId: Int,
+        text: String,
+        onSuccess: (String) -> Unit
+    ) {
+
+        val uid = currentUserUid ?: return
+
+        val rental = getRental(rentalId) ?: return
+
+        if (
+            authRepository.currentUser?.uid != uid ||
+            rental.isDemo ||
+            rental.ownerUid.isBlank() ||
+            rental.ownerUid == uid ||
+            rental.cloudId.isBlank() ||
+            isSendingMessage
+        ) {
+            return
+        }
+
+        if (!isRentalDataServerConfirmed) {
+
+            chatError =
+                "Connect to the internet before sending a message."
+
+            return
+        }
+
+        val messageText = text.trim()
+
+        if (messageText.length !in 1..2000) {
+
+            chatError =
+                "Message must contain 1–2000 characters."
+
+            return
+        }
+
+        val session = messagingSessionVersion
+
+        isSendingMessage = true
+        chatError = ""
+
+        try {
+
+            cloudMessagingRepository
+                .sendFirstMessage(
+                    rentalId = rental.cloudId,
+                    text = messageText
+                )
+                .addOnSuccessListener { conversationId ->
+
+                    if (
+                        currentUserUid == uid &&
+                        authRepository.currentUser?.uid == uid &&
+                        messagingSessionVersion == session
+                    ) {
+
+                        isSendingMessage = false
+
+                        onSuccess(conversationId)
+                    }
+                }
+                .addOnFailureListener { error ->
+
+                    if (
+                        currentUserUid == uid &&
+                        messagingSessionVersion == session
+                    ) {
+
+                        isSendingMessage = false
+
+                        chatError = "Unable to send message."
+
+                        android.util.Log.e(
+                            "StayMateMessaging",
+                            "First message failed",
+                            error
+                        )
+                    }
+                }
+
+        } catch (e: Exception) {
+
+            isSendingMessage = false
+
+            chatError = "Unable to send message."
+        }
+    }
+
+// =====================================
+// SEND SUBSEQUENT MESSAGE
+// =====================================
+
+    fun sendCloudMessage(
+        conversationId: String,
+        text: String,
+        onSuccess: () -> Unit = {}
+    ) {
+
+        val uid = currentUserUid ?: return
+
+        if (
+            authRepository.currentUser?.uid != uid ||
+            activeConversationId != conversationId ||
+            isSendingMessage
+        ) {
+            return
+        }
+
+        val messageText = text.trim()
+
+        if (messageText.length !in 1..2000) {
+
+            chatError =
+                "Message must contain 1–2000 characters."
+
+            return
+        }
+
+        val session = messagingSessionVersion
+
+        isSendingMessage = true
+
+        chatError = ""
+
+        try {
+
+            cloudMessagingRepository
+                .sendMessage(
+                    conversationId = conversationId,
+                    text = messageText
+                )
+                .addOnSuccessListener {
+
+                    if (
+                        currentUserUid == uid &&
+                        authRepository.currentUser?.uid == uid &&
+                        messagingSessionVersion == session
+                    ) {
+
+                        isSendingMessage = false
+
+                        if (
+                            activeConversationId == conversationId
+                        ) {
+                            onSuccess()
+                        }
+                    }
+                }
+                .addOnFailureListener { error ->
+
+                    if (
+                        currentUserUid == uid &&
+                        messagingSessionVersion == session
+                    ) {
+
+                        isSendingMessage = false
+
+                        chatError = "Unable to send message."
+
+                        android.util.Log.e(
+                            "StayMateMessaging",
+                            "Message failed",
+                            error
+                        )
+                    }
+                }
+
+        } catch (e: Exception) {
+
+            isSendingMessage = false
+
+            chatError = "Unable to send message."
+        }
+    }
+
+// =====================================
+// STOP CHAT LISTENER
+// =====================================
+
+    fun stopObservingCloudMessages() {
+
+        messageJob?.cancel()
+
+        messageJob = null
+
+        activeConversationId = null
+
+        cloudMessages = emptyList()
+
+        isChatLoading = false
+
+        chatError = ""
+    }
+
+    // =====================================
+    // CLEAR MESSAGING ON ACCOUNT CHANGE
+    // =====================================
+
+    private fun clearCloudMessaging() {
+
+        messagingSessionVersion++
+
+        conversationJob?.cancel()
+
+        conversationJob = null
+
+        stopObservingCloudMessages()
+
+        cloudConversations = emptyList()
+
+        messagingAccountUid = null
+
+        isMessagingLoading = false
+
+        isSendingMessage = false
+
+        messagingError = ""
+
+        chatError = ""
     }
 
     // =====================================

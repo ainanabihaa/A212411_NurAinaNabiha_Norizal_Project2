@@ -45,6 +45,12 @@ object Routes {
 
     const val ADD_LISTING = "add_listing"
 
+    const val EDIT_LISTING = "edit_listing/{rentalId}"
+
+    fun editListing(rentalId: Int): String {
+        return "edit_listing/$rentalId"
+    }
+
     const val NEARBY_RENTALS = "nearby_rentals"
 
     const val RENTAL_DETAIL = "rental_detail/{rentalId}"
@@ -64,6 +70,14 @@ object Routes {
 
     fun nearbyFacilities(rentalId: Int): String {
         return "nearby_facilities/$rentalId"
+    }
+
+    const val CLOUD_CHAT =
+        "cloud_chat/{conversationId}"
+
+    fun cloudChat(conversationId: String): String {
+
+        return "cloud_chat/$conversationId"
     }
 }
 
@@ -106,8 +120,11 @@ fun StayMateNavigation() {
             // Hide bottom navigation on Add Listing
             if (
                 currentRoute != Routes.ADD_LISTING &&
+                currentRoute != Routes.EDIT_LISTING &&
                 currentRoute != Routes.NEARBY_RENTALS &&
-                currentRoute != Routes.NEARBY_FACILITIES
+                currentRoute != Routes.NEARBY_FACILITIES &&
+                currentRoute != Routes.CLOUD_CHAT &&
+                currentRoute != Routes.CHAT
             ) {
                 StayMateBottomBar(navController)
             }
@@ -228,6 +245,12 @@ fun StayMateNavigation() {
                         )
                     },
 
+                    onEditListingClick = { rentalId ->
+                        navController.navigate(
+                            Routes.editListing(rentalId)
+                        )
+                    },
+
                     onLoginClick = {
                         navController.navigate(Routes.PROFILE) {
                             launchSingleTop = true
@@ -258,6 +281,35 @@ fun StayMateNavigation() {
                 )
             }
 
+            // =====================================
+            // EDIT LISTING SCREEN
+            // =====================================
+
+            composable(
+                route = Routes.EDIT_LISTING,
+
+                arguments = listOf(
+                    navArgument("rentalId") {
+                        type = NavType.IntType
+                    }
+                )
+
+            ) { backStackEntry ->
+
+                val rentalId = backStackEntry.arguments
+                    ?.getInt("rentalId") ?: return@composable
+
+                EditListingScreen(
+                    rentalId = rentalId,
+
+                    viewModel = stayMateViewModel,
+
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
 
             // =====================================
             // MESSAGES SCREEN
@@ -266,22 +318,35 @@ fun StayMateNavigation() {
             composable(Routes.MESSAGES) {
 
                 MessagesScreen(
+
                     viewModel = stayMateViewModel,
 
                     onLoginClick = {
+
                         navController.navigate(Routes.PROFILE) {
                             launchSingleTop = true
                         }
                     },
 
                     onChatClick = { rentalId ->
+
                         navController.navigate(
                             Routes.chat(rentalId)
                         )
                     },
 
                     onExploreClick = {
+
                         navController.navigate(Routes.HOME) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onConversationClick = { conversationId ->
+
+                        navController.navigate(
+                            Routes.cloudChat(conversationId)
+                        ) {
                             launchSingleTop = true
                         }
                     }
@@ -327,10 +392,6 @@ fun StayMateNavigation() {
                     },
 
                     onChatClick = { selectedRentalId ->
-
-                        stayMateViewModel.startConversation(
-                            selectedRentalId
-                        )
 
                         navController.navigate(
                             Routes.chat(selectedRentalId)
@@ -395,6 +456,7 @@ fun StayMateNavigation() {
                         type = NavType.IntType
                     }
                 )
+
             ) { backStackEntry ->
 
                 val rentalId = backStackEntry.arguments
@@ -402,6 +464,49 @@ fun StayMateNavigation() {
 
                 ChatConversationScreen(
                     rentalId = rentalId,
+                    viewModel = stayMateViewModel,
+
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+
+                    onConversationCreated = { conversationId ->
+
+                        navController.navigate(
+                            Routes.cloudChat(conversationId)
+                        ) {
+                            popUpTo(Routes.CHAT) {
+                                inclusive = true
+                            }
+
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            // =====================================
+// CLOUD CHAT SCREEN
+// =====================================
+
+            composable(
+                route = Routes.CLOUD_CHAT,
+
+                arguments = listOf(
+                    navArgument("conversationId") {
+                        type = NavType.StringType
+                    }
+                )
+
+            ) { backStackEntry ->
+
+                val conversationId =
+                    backStackEntry.arguments
+                        ?.getString("conversationId")
+                        ?: return@composable
+
+                CloudChatScreen(
+                    conversationId = conversationId,
                     viewModel = stayMateViewModel,
 
                     onBackClick = {

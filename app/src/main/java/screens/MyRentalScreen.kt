@@ -1,4 +1,3 @@
-
 package com.example.a212411_nurainanabiha_norizal_Project2.screens
 
 import androidx.compose.foundation.layout.*
@@ -15,20 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.LocalTextStyle
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.stayMateSemiBold
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText11
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText13
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateText15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateMedium13
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold12
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold14
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold15
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold16
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateSemiBold18
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold18
-import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.StayMateBold21
+import com.example.a212411_nurainanabiha_norizal_Project2.ui.theme.*
 import com.example.a212411_nurainanabiha_norizal_Project2.data.*
 import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateViewModel
 
@@ -41,22 +27,23 @@ import com.example.a212411_nurainanabiha_norizal_Project2.viewmodel.StayMateView
 fun MyRentalScreen(
     viewModel: StayMateViewModel,
     onAddListingClick: () -> Unit,
+    onEditListingClick: (Int) -> Unit,
     onLoginClick: () -> Unit
 ) {
+
     var selectedTab by rememberSaveable {
         mutableIntStateOf(1)
     }
 
-    var responseFeedback by remember {
+    var responseFeedback by remember(viewModel.userName) {
         mutableStateOf("")
     }
 
     var dismissedPopupIds by remember(viewModel.userName) {
-        mutableStateOf(setOf<Int>())
+        mutableStateOf(setOf<String>())
     }
 
-    val pending =
-        viewModel.pendingInvitationsForCurrentStudent()
+    val pending = viewModel.pendingCloudInvitations()
 
     val popupInvitation = pending.firstOrNull {
         it.id !in dismissedPopupIds
@@ -68,71 +55,104 @@ fun MyRentalScreen(
         viewModel.userName != "Guest" &&
         popupInvitation != null
     ) {
-        val rental =
-            viewModel.getRental(popupInvitation.rentalId)
-
-        val room = rental?.rooms?.find {
-            it.id == popupInvitation.roomId
-        }
 
         AlertDialog(
+
             onDismissRequest = {
-                dismissedPopupIds =
-                    dismissedPopupIds + popupInvitation.id
+                if (!viewModel.isInvitationBusy) {
+                    dismissedPopupIds =
+                        dismissedPopupIds + popupInvitation.id
+                }
             },
+
             title = {
                 Text("Rental Invitation")
             },
+
             text = {
                 Text(
-                    "${popupInvitation.senderUsername} invited you to " +
-                            "${rental?.name ?: "a rental"}, " +
-                            "${room?.name ?: "a room"}. " +
+                    "${popupInvitation.ownerName} invited you to " +
+                            "${popupInvitation.rentalName}, " +
+                            "${popupInvitation.roomName}. " +
                             "Would you like to accept? " +
                             "You can only have one active My Stay."
                 )
             },
+
             confirmButton = {
+
                 TextButton(
+
+                    enabled =
+                        !viewModel.isInvitationBusy &&
+                                viewModel.activeCloudTenancy == null,
+
                     onClick = {
-                        responseFeedback =
-                            viewModel.respondToInvitation(
-                                popupInvitation.id,
-                                true
-                            )
 
-                        dismissedPopupIds =
-                            dismissedPopupIds + popupInvitation.id
+                        viewModel.respondToCloudInvitation(
+                            popupInvitation.id,
+                            true
+                        ) { result ->
 
-                        selectedTab = 0
+                            responseFeedback = result
+
+                            if (result == "Invitation accepted.") {
+
+                                dismissedPopupIds =
+                                    dismissedPopupIds +
+                                            popupInvitation.id
+
+                                selectedTab = 0
+                            }
+                        }
                     }
                 ) {
                     Text("Accept")
                 }
             },
+
             dismissButton = {
+
                 Row {
+
                     TextButton(
+
+                        enabled = !viewModel.isInvitationBusy,
+
                         onClick = {
-                            responseFeedback =
-                                viewModel.respondToInvitation(
-                                    popupInvitation.id,
-                                    false
-                                )
 
-                            dismissedPopupIds =
-                                dismissedPopupIds + popupInvitation.id
+                            viewModel.respondToCloudInvitation(
+                                popupInvitation.id,
+                                false
+                            ) { result ->
 
-                            selectedTab = 0
+                                responseFeedback = result
+
+                                if (result == "Invitation declined.") {
+
+                                    dismissedPopupIds =
+                                        dismissedPopupIds +
+                                                popupInvitation.id
+
+                                    selectedTab = 0
+                                }
+                            }
                         }
                     ) {
                         Text("Decline")
                     }
 
                     TextButton(
+
+                        enabled = !viewModel.isInvitationBusy,
+
                         onClick = {
+
                             dismissedPopupIds =
-                                dismissedPopupIds + popupInvitation.id
+                                dismissedPopupIds +
+                                        popupInvitation.id
+
+                            selectedTab = 0
                         }
                     ) {
                         Text("Later")
@@ -149,6 +169,7 @@ fun MyRentalScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
+
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
@@ -169,6 +190,7 @@ fun MyRentalScreen(
         TabRow(
             selectedTabIndex = selectedTab
         ) {
+
             listOf(
                 "My Stay",
                 "Managed Listings"
@@ -176,10 +198,12 @@ fun MyRentalScreen(
 
                 Tab(
                     selected = selectedTab == index,
+
                     onClick = {
                         selectedTab = index
                         responseFeedback = ""
                     },
+
                     text = {
                         Text(title)
                     }
@@ -190,6 +214,7 @@ fun MyRentalScreen(
         // RESPONSE MESSAGE
 
         if (responseFeedback.isNotBlank()) {
+
             Text(
                 text = responseFeedback,
                 style = StayMateText15,
@@ -215,21 +240,55 @@ fun MyRentalScreen(
                 Text("Go to Login")
             }
 
-        } else if (selectedTab == 0) {
-
-            MyStaySection(
-                viewModel = viewModel,
-                onFeedback = {
-                    responseFeedback = it
-                }
-            )
-
         } else {
 
-            ManagedListingsSection(
-                viewModel = viewModel,
-                onAddListingClick = onAddListingClick
-            )
+            // INVITATION LOADING AND ERROR
+
+            if (viewModel.isInvitationLoading) {
+
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (viewModel.invitationError.isNotBlank()) {
+
+                Text(
+                    text = viewModel.invitationError,
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                TextButton(
+
+                    enabled = !viewModel.isInvitationBusy,
+
+                    onClick = {
+                        viewModel.observeCloudInvitations()
+                    }
+                ) {
+                    Text("Retry")
+                }
+            }
+
+            if (selectedTab == 0) {
+
+                MyStaySection(
+                    viewModel = viewModel,
+
+                    onFeedback = {
+                        responseFeedback = it
+                    }
+                )
+
+            } else {
+
+                ManagedListingsSection(
+                    viewModel = viewModel,
+                    onAddListingClick = onAddListingClick,
+                    onEditListingClick = onEditListingClick
+                )
+            }
         }
     }
 }
@@ -244,68 +303,9 @@ private fun MyStaySection(
     viewModel: StayMateViewModel,
     onFeedback: (String) -> Unit
 ) {
+
     val activeStay =
         viewModel.getActiveStay(viewModel.userName)
-
-    val pendingLeaveRequest =
-        viewModel.getMyPendingLeaveRequest()
-
-    var showLeaveConfirmation by remember(viewModel.userName) {
-        mutableStateOf(false)
-    }
-
-    // REQUEST TO LEAVE CONFIRMATION
-
-    if (
-        showLeaveConfirmation &&
-        activeStay != null
-    ) {
-        AlertDialog(
-            onDismissRequest = {
-                showLeaveConfirmation = false
-            },
-            title = {
-                Text("Request to Leave?")
-            },
-            text = {
-                Text(
-                    "Send a request to leave " +
-                            "${activeStay.first.name}, " +
-                            "${activeStay.second.name}? " +
-                            "You will remain an occupant until " +
-                            "the house representative approves."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val error =
-                            viewModel.requestToLeave()
-
-                        onFeedback(
-                            error ?: "Leave request submitted. " +
-                            "Awaiting owner approval."
-                        )
-
-                        showLeaveConfirmation = false
-                    }
-                ) {
-                    Text("Send Request")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showLeaveConfirmation = false
-                    }
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // MY STAY HEADING
 
     Text(
         text = "My Stay",
@@ -319,10 +319,13 @@ private fun MyStaySection(
 
         OutlinedCard(
             modifier = Modifier.fillMaxWidth(),
+
             colors = CardDefaults.outlinedCardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                containerColor =
+                    MaterialTheme.colorScheme.secondaryContainer
             )
         ) {
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -330,7 +333,10 @@ private fun MyStaySection(
                         horizontal = 20.dp,
                         vertical = 30.dp
                     ),
-                horizontalAlignment = Alignment.CenterHorizontally,
+
+                horizontalAlignment =
+                    Alignment.CenterHorizontally,
+
                 verticalArrangement =
                     Arrangement.spacedBy(12.dp)
             ) {
@@ -338,22 +344,35 @@ private fun MyStaySection(
                 Icon(
                     imageVector = Icons.Default.Home,
                     contentDescription = null,
+
                     tint = MaterialTheme.colorScheme.secondary.copy(
                         alpha = 0.7f
                     ),
+
                     modifier = Modifier.size(52.dp)
                 )
 
                 Text(
-                    text = "No Active Stay Yet",
+                    text = if (viewModel.activeCloudTenancy != null) {
+                        "Loading Your Stay"
+                    } else {
+                        "No Active Stay Yet"
+                    },
+
                     style = StayMateSemiBold18,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Text(
-                    text = "You haven't joined a rental yet. " +
-                            "Once a house representative invites you " +
-                            "and you accept, your stay will appear here.",
+                    text = if (viewModel.activeCloudTenancy != null) {
+                        "Your tenancy exists, but rental details " +
+                                "are currently unavailable."
+                    } else {
+                        "You haven't joined a rental yet. " +
+                                "Once a house representative invites you " +
+                                "and you accept, your stay will appear here."
+                    },
+
                     style = StayMateText15,
                     color = MaterialTheme.colorScheme.secondary,
                     textAlign = TextAlign.Center
@@ -368,33 +387,18 @@ private fun MyStaySection(
         val rental = activeStay.first
         val room = activeStay.second
 
-        val roommates = room.occupantUsernames.filterNot {
-            it.equals(
-                viewModel.userName,
-                ignoreCase = true
-            )
-        }
-
-        val roommateText =
-            if (roommates.isEmpty()) {
-                "None"
-            } else {
-                roommates.joinToString()
-            }
-
-        val hasPendingRequest =
-            pendingLeaveRequest != null &&
-                    pendingLeaveRequest.rentalId == rental.id &&
-                    pendingLeaveRequest.roomId == room.id
-
         Card(
             modifier = Modifier.fillMaxWidth(),
+
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                containerColor =
+                    MaterialTheme.colorScheme.surfaceContainerHigh
             )
         ) {
+
             Column(
                 modifier = Modifier.padding(16.dp),
+
                 verticalArrangement =
                     Arrangement.spacedBy(14.dp)
             ) {
@@ -403,10 +407,14 @@ private fun MyStaySection(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+
+                    verticalAlignment =
+                        Alignment.CenterVertically,
+
                     horizontalArrangement =
                         Arrangement.spacedBy(8.dp)
                 ) {
+
                     Text(
                         text = rental.name,
                         style = StayMateBold18,
@@ -430,10 +438,11 @@ private fun MyStaySection(
                     color = MaterialTheme.colorScheme.outline
                 )
 
-                // ROOM + OCCUPANCY
+                // ROOM INFORMATION
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+
                     horizontalArrangement =
                         Arrangement.spacedBy(16.dp)
                 ) {
@@ -445,29 +454,30 @@ private fun MyStaySection(
                     )
 
                     StayInfoItem(
-                        label = "Occupancy",
-                        value = "${room.occupiedCount}/${room.capacity}",
+                        label = "Room Capacity",
+                        value = "${room.capacity} tenants",
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                // ROOMMATES + REPRESENTATIVE
+                // REPRESENTATIVE INFORMATION
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+
                     horizontalArrangement =
                         Arrangement.spacedBy(16.dp)
                 ) {
 
                     StayInfoItem(
-                        label = "Roommates",
-                        value = roommateText,
+                        label = "House Representative",
+                        value = rental.posterName,
                         modifier = Modifier.weight(1f)
                     )
 
                     StayInfoItem(
-                        label = "House Representative",
-                        value = rental.posterName,
+                        label = "Rental Price",
+                        value = rental.rentalPrice,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -476,106 +486,11 @@ private fun MyStaySection(
                     color = MaterialTheme.colorScheme.outline
                 )
 
-                // REQUEST TO LEAVE
+                CloudLeaveRequestSection(
+                    viewModel = viewModel,
+                    onFeedback = onFeedback
+                )
 
-                if (hasPendingRequest) {
-
-                    Text(
-                        text = "Leave Request: Pending Approval",
-                        style = StayMateSemiBold14,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-
-                    Text(
-                        text = "You are still assigned to this room " +
-                                "until your request is approved.",
-                        style = StayMateText13,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-
-                    OutlinedButton(
-                        onClick = {
-                            val cancelled =
-                                viewModel.cancelLeaveRequest(
-                                    pendingLeaveRequest!!.id
-                                )
-
-                            onFeedback(
-                                if (cancelled) {
-                                    "Leave request cancelled."
-                                } else {
-                                    "Unable to cancel leave request."
-                                }
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Cancel Leave Request")
-                    }
-
-                } else {
-
-                    OutlinedButton(
-                        onClick = {
-                            showLeaveConfirmation = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Request to Leave",
-                            style = LocalTextStyle.current.stayMateSemiBold()
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // LEAVE REQUEST HISTORY
-
-    val recentLeaveRequests =
-        viewModel.getMyLeaveRequests().take(3)
-
-    if (recentLeaveRequests.isNotEmpty()) {
-
-        HorizontalDivider()
-
-        Text(
-            text = "Leave Request History",
-            style = StayMateSemiBold16,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        recentLeaveRequests.forEach { request ->
-
-            val rentalName =
-                viewModel.getRental(request.rentalId)?.name
-                    ?: "Rental"
-
-            OutlinedCard(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement =
-                        Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = rentalName,
-                        style = LocalTextStyle.current.stayMateSemiBold()
-                    )
-
-                    Text(
-                        text = "Status: " +
-                                request.status.name
-                                    .lowercase()
-                                    .replaceFirstChar {
-                                        it.uppercase()
-                                    },
-                        style = StayMateText15,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
             }
         }
     }
@@ -590,79 +505,147 @@ private fun MyStaySection(
         color = MaterialTheme.colorScheme.onSurface
     )
 
+    CloudIncomingInvitations(
+        viewModel = viewModel,
+        onFeedback = onFeedback
+    )
+}
+
+
+// =====================================
+// INCOMING CLOUD INVITATIONS
+// =====================================
+
+@Composable
+private fun CloudIncomingInvitations(
+    viewModel: StayMateViewModel,
+    onFeedback: (String) -> Unit
+) {
+
     val pending =
-        viewModel.pendingInvitationsForCurrentStudent()
+        viewModel.pendingCloudInvitations()
 
-    if (pending.isEmpty()) {
+    when {
 
-        Text(
-            text = "No pending invitations.",
-            style = StayMateText15,
-            color = MaterialTheme.colorScheme.secondary
-        )
+        viewModel.isInvitationLoading -> {
 
-    } else {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp)
+            )
+        }
 
-        pending.forEach { invitation ->
+        viewModel.invitationError.isNotBlank() &&
+                pending.isEmpty() -> {
 
-            val rental =
-                viewModel.getRental(invitation.rentalId)
+            Text(
+                text = "Invitation information unavailable.",
+                style = StayMateText13,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
 
-            val room = rental?.rooms?.find {
-                it.id == invitation.roomId
-            }
+        pending.isEmpty() -> {
 
-            OutlinedCard(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement =
-                        Arrangement.spacedBy(8.dp)
-                ) {
+            Text(
+                text = "No pending invitations.",
+                style = StayMateText15,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
 
-                    Text(
-                        text = "${rental?.name ?: "Rental"} — " +
-                                "${room?.name ?: "Room"}",
-                        style = LocalTextStyle.current.stayMateSemiBold()
-                    )
+        else -> {
 
-                    Text(
-                        text = "Invited by ${invitation.senderUsername} " +
-                                "· Pending approval",
-                        style = StayMateText13,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+            pending.forEach { invitation ->
 
-                    Row(
-                        horizontalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                key(invitation.id) {
+
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth()
                     ) {
 
-                        OutlinedButton(
-                            onClick = {
-                                onFeedback(
-                                    viewModel.respondToInvitation(
-                                        invitation.id,
-                                        false
-                                    )
-                                )
-                            }
-                        ) {
-                            Text("Decline")
-                        }
+                        Column(
+                            modifier = Modifier.padding(12.dp),
 
-                        Button(
-                            onClick = {
-                                onFeedback(
-                                    viewModel.respondToInvitation(
-                                        invitation.id,
-                                        true
-                                    )
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+
+                            Text(
+                                text = invitation.rentalName,
+                                style = StayMateSemiBold16
+                            )
+
+                            Text(
+                                text = invitation.roomName,
+                                style = StayMateText15
+                            )
+
+                            Text(
+                                text = "Invited by " +
+                                        invitation.ownerName,
+
+                                style = StayMateText13,
+                                color =
+                                    MaterialTheme.colorScheme.secondary
+                            )
+
+                            Text(
+                                text = "Pending Approval",
+                                style = StayMateText12,
+                                color =
+                                    MaterialTheme.colorScheme.secondary
+                            )
+
+                            if (viewModel.activeCloudTenancy != null) {
+
+                                Text(
+                                    text = "You already have an active stay.",
+                                    style = StayMateText13,
+                                    color =
+                                        MaterialTheme.colorScheme.error
                                 )
                             }
-                        ) {
-                            Text("Accept")
+
+                            Row(
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+
+                                OutlinedButton(
+
+                                    enabled =
+                                        !viewModel.isInvitationBusy,
+
+                                    onClick = {
+
+                                        viewModel.respondToCloudInvitation(
+                                            invitation.id,
+                                            false,
+                                            onFeedback
+                                        )
+                                    }
+                                ) {
+                                    Text("Decline")
+                                }
+
+                                Button(
+
+                                    enabled =
+                                        !viewModel.isInvitationBusy &&
+                                                viewModel.activeCloudTenancy == null,
+
+                                    onClick = {
+
+                                        viewModel.respondToCloudInvitation(
+                                            invitation.id,
+                                            true,
+                                            onFeedback
+                                        )
+                                    }
+                                ) {
+                                    Text("Accept")
+                                }
+                            }
                         }
                     }
                 }
@@ -682,9 +665,12 @@ private fun StayInfoItem(
     value: String,
     modifier: Modifier = Modifier
 ) {
+
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+
+        verticalArrangement =
+            Arrangement.spacedBy(4.dp)
     ) {
 
         Text(
@@ -709,8 +695,10 @@ private fun StayInfoItem(
 @Composable
 private fun ManagedListingsSection(
     viewModel: StayMateViewModel,
-    onAddListingClick: () -> Unit
+    onAddListingClick: () -> Unit,
+    onEditListingClick: (Int) -> Unit
 ) {
+
     Text(
         text = "Managed Listings",
         style = StayMateSemiBold18,
@@ -720,10 +708,12 @@ private fun ManagedListingsSection(
     Button(
         onClick = onAddListingClick,
         modifier = Modifier.fillMaxWidth(),
+
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary
         )
     ) {
+
         Text(
             text = "+ Add Listing",
             style = LocalTextStyle.current.stayMateSemiBold()
@@ -738,10 +728,13 @@ private fun ManagedListingsSection(
 
         OutlinedCard(
             modifier = Modifier.fillMaxWidth(),
+
             colors = CardDefaults.outlinedCardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                containerColor =
+                    MaterialTheme.colorScheme.secondaryContainer
             )
         ) {
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -749,7 +742,10 @@ private fun ManagedListingsSection(
                         horizontal = 20.dp,
                         vertical = 32.dp
                     ),
-                horizontalAlignment = Alignment.CenterHorizontally,
+
+                horizontalAlignment =
+                    Alignment.CenterHorizontally,
+
                 verticalArrangement =
                     Arrangement.spacedBy(12.dp)
             ) {
@@ -758,6 +754,7 @@ private fun ManagedListingsSection(
                     imageVector = Icons.Default.Home,
                     contentDescription = null,
                     modifier = Modifier.size(52.dp),
+
                     tint = MaterialTheme.colorScheme.secondary.copy(
                         alpha = 0.7f
                     )
@@ -773,6 +770,7 @@ private fun ManagedListingsSection(
                     text = "You haven't published any rental listings. " +
                             "Add your first property to start managing " +
                             "rooms and tenants.",
+
                     style = StayMateText15,
                     color = MaterialTheme.colorScheme.secondary,
                     textAlign = TextAlign.Center
@@ -782,14 +780,14 @@ private fun ManagedListingsSection(
 
     } else {
 
-        // OWNER'S RENTAL CARDS
-
         myListings.forEach { rental ->
 
             key(rental.id) {
+
                 ManagedRentalCard(
                     rental = rental,
-                    viewModel = viewModel
+                    viewModel = viewModel,
+                    onEditListingClick = onEditListingClick
                 )
             }
         }
@@ -804,61 +802,54 @@ private fun ManagedListingsSection(
 @Composable
 private fun ManagedRentalCard(
     rental: Rental,
-    viewModel: StayMateViewModel
+    viewModel: StayMateViewModel,
+    onEditListingClick: (Int) -> Unit
 ) {
+
     var expanded by rememberSaveable(rental.id) {
         mutableStateOf(false)
     }
 
     val totalRooms = rental.rooms.size
 
-    val totalOccupants = rental.rooms.sumOf {
-        it.occupiedCount
+    val totalCapacity = rental.rooms.sumOf {
+        it.capacity
     }
 
-    val availableSpots = rental.rooms.sumOf {
-        it.availableSpots
-    }
+    val acceptedInvitations =
+        viewModel.cloudInvitations.filter {
+
+            it.rentalId == rental.cloudId &&
+                    it.ownerUid == viewModel.currentUserUid &&
+                    it.status == "ACCEPTED"
+        }.distinctBy {
+            it.tenantUid
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
+
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
+            containerColor =
+                MaterialTheme.colorScheme.primaryContainer
         )
     ) {
 
         Column(
             modifier = Modifier.padding(14.dp),
+
             verticalArrangement =
                 Arrangement.spacedBy(12.dp)
         ) {
 
-            // RENTAL NAME + STATUS
+            // RENTAL NAME
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement =
-                    Arrangement.spacedBy(8.dp)
-            ) {
-
-                Text(
-                    text = rental.name,
-                    style = StayMateBold18,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-
-                StatusPill(
-                    text = if (availableSpots > 0) {
-                        "Available"
-                    } else {
-                        "Full"
-                    },
-                    positive = availableSpots > 0
-                )
-            }
+            Text(
+                text = rental.name,
+                style = StayMateBold18,
+                color = MaterialTheme.colorScheme.onSurface
+            )
 
             // LOCATION + PRICE
 
@@ -884,6 +875,7 @@ private fun ManagedRentalCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
+
                 horizontalArrangement =
                     Arrangement.spacedBy(8.dp)
             ) {
@@ -895,35 +887,64 @@ private fun ManagedRentalCard(
                 )
 
                 RentalStatBox(
-                    number = totalOccupants.toString(),
-                    label = "Occupants",
+                    number = acceptedInvitations.size.toString(),
+                    label = "Accepted",
                     modifier = Modifier.weight(1f)
                 )
 
                 RentalStatBox(
-                    number = availableSpots.toString(),
-                    label = "Available",
+                    number = totalCapacity.toString(),
+                    label = "Capacity",
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            // EDIT LISTING BUTTON
+
+            OutlinedButton(
+
+                onClick = {
+                    onEditListingClick(rental.id)
+                },
+
+                enabled = viewModel.canEditRental(rental),
+
+                modifier = Modifier.fillMaxWidth()
+            ) {
+
+                Text(
+                    text = "Edit Listing",
+                    style = LocalTextStyle.current.stayMateSemiBold()
                 )
             }
 
             // MANAGE ROOMS BUTTON
 
+            DeleteListingSection(
+                rental = rental,
+                viewModel = viewModel
+            )
+
             Button(
+
                 onClick = {
                     expanded = !expanded
                 },
+
                 modifier = Modifier.fillMaxWidth(),
+
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
             ) {
+
                 Text(
                     text = if (expanded) {
                         "Hide Rooms"
                     } else {
                         "Manage Rooms"
                     },
+
                     style = LocalTextStyle.current.stayMateSemiBold()
                 )
             }
@@ -963,10 +984,13 @@ private fun RentalStatBox(
     label: String,
     modifier: Modifier = Modifier
 ) {
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest
+
+        color =
+            MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
 
         Column(
@@ -974,7 +998,10 @@ private fun RentalStatBox(
                 horizontal = 4.dp,
                 vertical = 12.dp
             ),
-            horizontalAlignment = Alignment.CenterHorizontally,
+
+            horizontalAlignment =
+                Alignment.CenterHorizontally,
+
             verticalArrangement =
                 Arrangement.spacedBy(4.dp)
         ) {
@@ -1006,23 +1033,28 @@ private fun StatusPill(
     text: String,
     positive: Boolean
 ) {
+
     Surface(
+
         color = if (positive) {
             MaterialTheme.colorScheme.tertiaryContainer
         } else {
             MaterialTheme.colorScheme.errorContainer
         },
+
         shape = RoundedCornerShape(8.dp)
     ) {
 
         Text(
             text = text,
             style = StayMateSemiBold12,
+
             color = if (positive) {
                 MaterialTheme.colorScheme.tertiary
             } else {
                 MaterialTheme.colorScheme.error
             },
+
             modifier = Modifier.padding(
                 horizontal = 9.dp,
                 vertical = 5.dp
@@ -1042,232 +1074,76 @@ private fun RoomManagementCard(
     room: Room,
     viewModel: StayMateViewModel
 ) {
-    var inviteUsername by rememberSaveable(
+
+    val rental = viewModel.getRental(rentalId)
+        ?: return
+
+    var showInviteDialog by rememberSaveable(
         rentalId,
-        room.id
+        room.id,
+        viewModel.userName
     ) {
+        mutableStateOf(false)
+    }
+
+    var feedback by remember(viewModel.userName) {
         mutableStateOf("")
     }
 
-    var showInvitationConfirmation by remember {
+    var feedbackError by remember(viewModel.userName) {
         mutableStateOf(false)
     }
 
-    var feedback by remember {
-        mutableStateOf("")
-    }
+    // ACCEPTED TENANTS
+    // Temporary display based on accepted invitations.
+    // Occupancy synchronization will be completed separately.
 
-    var feedbackError by remember {
-        mutableStateOf(false)
-    }
+    val acceptedTenants =
+        viewModel.cloudInvitations.filter {
 
-    // LEAVE REQUEST STATE
+            it.rentalId == rental.cloudId &&
+                    it.roomId == room.id &&
+                    it.ownerUid == viewModel.currentUserUid &&
+                    it.status == "ACCEPTED"
 
-    var selectedLeaveRequestId by remember {
-        mutableStateOf<Int?>(null)
-    }
+        }.distinctBy {
+            it.tenantUid
+        }
 
-    var approvingLeaveRequest by remember {
-        mutableStateOf(false)
-    }
-
-    // REMOVE OCCUPANT STATE
-
-    var selectedOccupantToRemove by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    // APPROVE / REJECT LEAVE REQUEST
-
-    if (selectedLeaveRequestId != null) {
-
-        val requestId = selectedLeaveRequestId!!
-
-        val request =
-            viewModel.getOwnerLeaveRequests(rentalId)
-                .find {
-                    it.id == requestId
-                }
-
-        AlertDialog(
-            onDismissRequest = {
-                selectedLeaveRequestId = null
-            },
-            title = {
-                Text(
-                    if (approvingLeaveRequest) {
-                        "Approve Leave Request?"
-                    } else {
-                        "Reject Leave Request?"
-                    }
-                )
-            },
-            text = {
-                Text(
-                    if (approvingLeaveRequest) {
-                        "Remove " +
-                                "${request?.tenantUsername ?: "this student"} " +
-                                "from ${room.name}? " +
-                                "This will free a spot."
-                    } else {
-                        "Reject the request from " +
-                                "${request?.tenantUsername ?: "this student"}? " +
-                                "They will remain assigned to this room."
-                    }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-
-                        feedback =
-                            viewModel.respondToLeaveRequest(
-                                requestId,
-                                approvingLeaveRequest
-                            )
-
-                        feedbackError =
-                            feedback.startsWith("Unable") ||
-                                    feedback.startsWith("Only") ||
-                                    feedback.startsWith("This request") ||
-                                    feedback.startsWith("Leave request not found") ||
-                                    feedback.startsWith("Rental not found")
-
-                        selectedLeaveRequestId = null
-                    }
-                ) {
-                    Text(
-                        if (approvingLeaveRequest) {
-                            "Approve"
-                        } else {
-                            "Reject"
-                        }
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        selectedLeaveRequestId = null
-                    }
-                ) {
-                    Text("Cancel")
-                }
-            }
+    val roomInvitations =
+        viewModel.pendingCloudInvitationsForRoom(
+            rentalId,
+            room.id
         )
-    }
 
-    // REMOVE OCCUPANT CONFIRMATION
+    val displayedOccupiedCount = room.occupiedCount
 
-    if (selectedOccupantToRemove != null) {
+    val displayedAvailableSpots =
+        (room.capacity - displayedOccupiedCount)
+            .coerceAtLeast(0)
 
-        val occupant = selectedOccupantToRemove!!
+    val displayedIsFull =
+        displayedAvailableSpots == 0
 
-        AlertDialog(
-            onDismissRequest = {
-                selectedOccupantToRemove = null
+    // INVITE TENANT DIALOG
+
+    if (showInviteDialog) {
+
+        CloudInviteTenantDialog(
+            rentalId = rentalId,
+            roomId = room.id,
+            viewModel = viewModel,
+
+            onDismiss = {
+                showInviteDialog = false
             },
-            title = {
-                Text("Remove Occupant?")
-            },
-            text = {
-                Text(
-                    "Remove $occupant from ${room.name}? " +
-                            "Their active My Stay will become empty."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
 
-                        val success =
-                            viewModel.removeOccupant(
-                                rentalId,
-                                room.id,
-                                occupant
-                            )
+            onFeedback = { result ->
 
-                        feedbackError = !success
+                feedback = result
 
-                        feedback = if (success) {
-                            "$occupant removed. " +
-                                    "Their My Stay is now empty."
-                        } else {
-                            "Unable to remove occupant."
-                        }
-
-                        selectedOccupantToRemove = null
-                    }
-                ) {
-                    Text("Remove")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        selectedOccupantToRemove = null
-                    }
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // SEND INVITATION CONFIRMATION
-
-    if (showInvitationConfirmation) {
-
-        AlertDialog(
-            onDismissRequest = {
-                showInvitationConfirmation = false
-            },
-            title = {
-                Text("Send Tenant Invitation?")
-            },
-            text = {
-                Text(
-                    "Invite ${inviteUsername.trim()} " +
-                            "to ${room.name}? " +
-                            "The student will only become an " +
-                            "occupant after accepting."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-
-                        val error =
-                            viewModel.sendTenantInvitation(
-                                rentalId,
-                                room.id,
-                                inviteUsername
-                            )
-
-                        feedbackError = error != null
-
-                        feedback = error
-                            ?: "Invitation sent. " +
-                                    "Waiting for tenant approval."
-
-                        if (error == null) {
-                            inviteUsername = ""
-                        }
-
-                        showInvitationConfirmation = false
-                    }
-                ) {
-                    Text("Send Invitation")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showInvitationConfirmation = false
-                    }
-                ) {
-                    Text("Cancel")
-                }
+                feedbackError =
+                    result != "Invitation sent."
             }
         )
     }
@@ -1277,28 +1153,35 @@ private fun RoomManagementCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
+
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor =
+                MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
 
         Column(
             modifier = Modifier.padding(12.dp),
+
             verticalArrangement =
                 Arrangement.spacedBy(12.dp)
         ) {
 
-            // ROOM HEADER + AVAILABILITY
+            // ROOM HEADER
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+
+                verticalAlignment =
+                    Alignment.CenterVertically,
+
                 horizontalArrangement =
                     Arrangement.spacedBy(8.dp)
             ) {
 
                 Column(
                     modifier = Modifier.weight(1f),
+
                     verticalArrangement =
                         Arrangement.spacedBy(4.dp)
                 ) {
@@ -1310,94 +1193,95 @@ private fun RoomManagementCard(
                     )
 
                     Text(
-                        text = "${room.occupiedCount} of " +
-                                "${room.capacity} occupied",
+                        text = "${acceptedTenants.size} accepted · " +
+                                "Capacity ${room.capacity}",
+
                         style = StayMateText13,
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
                 StatusPill(
-                    text = when {
-                        room.isFull -> "Full"
-
-                        room.availableSpots == 1 ->
-                            "1 Spot Left"
-
-                        else ->
-                            "${room.availableSpots} Spots Left"
+                    text = if (displayedIsFull) {
+                        "Capacity Reached"
+                    } else {
+                        "Room $rentalId".let {
+                            "${room.capacity} Capacity"
+                        }
                     },
-                    positive = !room.isFull
+
+                    positive = !displayedIsFull
                 )
             }
 
             HorizontalDivider()
 
-            // CURRENT OCCUPANTS
+            // CURRENT TENANTS
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
+
                 horizontalArrangement =
                     Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+
+                verticalAlignment =
+                    Alignment.CenterVertically
             ) {
 
                 Text(
-                    text = "Current Occupants",
+                    text = "Accepted Tenants",
                     style = StayMateSemiBold14,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Text(
-                    text = "${room.occupiedCount}",
+                    text = acceptedTenants.size.toString(),
                     style = StayMateText13,
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
 
-            if (room.occupantUsernames.isEmpty()) {
+            if (acceptedTenants.isEmpty()) {
 
                 Text(
-                    text = "No occupants assigned.",
+                    text = "No accepted tenants yet.",
                     style = StayMateText13,
                     color = MaterialTheme.colorScheme.secondary
                 )
 
             } else {
 
-                room.occupantUsernames.forEach { occupant ->
+                acceptedTenants.forEach { tenant ->
 
-                    key(occupant) {
+                    key(tenant.tenantUid) {
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+
                             verticalAlignment =
                                 Alignment.CenterVertically,
+
                             horizontalArrangement =
                                 Arrangement.spacedBy(8.dp)
                         ) {
 
                             Text(
-                                text = "👤 $occupant",
+                                text = "👤 ${tenant.tenantName}",
                                 style = StayMateText13,
-                                color = MaterialTheme.colorScheme.onSurface,
+
+                                color =
+                                    MaterialTheme.colorScheme.onSurface,
+
                                 modifier = Modifier.weight(1f)
                             )
 
+                            // Removal workflow: Phase 8.5
+
                             TextButton(
-                                onClick = {
-                                    selectedOccupantToRemove = occupant
-                                },
-                                contentPadding = PaddingValues(
-                                    horizontal = 4.dp,
-                                    vertical = 0.dp
-                                )
+                                onClick = {},
+                                enabled = false
                             ) {
-                                Text(
-                                    text = "Remove",
-                                    style = StayMateText13,
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                                Text("Remove")
                             }
                         }
                     }
@@ -1406,127 +1290,33 @@ private fun RoomManagementCard(
 
             HorizontalDivider()
 
-            // LEAVE REQUESTS
+            CloudOwnerLeaveRequestsSection(
+                rentalId = rentalId,
+                roomId = room.id,
+                viewModel = viewModel,
+                onFeedback = { result ->
 
-            val leaveRequestsForRoom =
-                viewModel.getOwnerLeaveRequests(rentalId)
-                    .filter {
-                        it.roomId == room.id
-                    }
+                    feedback = result
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                Text(
-                    text = "Leave Requests",
-                    style = StayMateSemiBold14,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                if (leaveRequestsForRoom.isEmpty()) {
-
-                    Text(
-                        text = "None",
-                        style = StayMateText13,
-                        color = MaterialTheme.colorScheme.secondary
+                    feedbackError = result !in listOf(
+                        "Leave request approved.",
+                        "Leave request rejected."
                     )
                 }
-            }
-
-            // Only show request details when they exist.
-
-            leaveRequestsForRoom.forEach { request ->
-
-                key(request.id) {
-
-                    Column(
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
-                    ) {
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement =
-                                Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-
-                            Text(
-                                text = request.tenantUsername,
-                                style = StayMateMedium13,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            Text(
-                                text = request.status.name
-                                    .lowercase()
-                                    .replaceFirstChar {
-                                        it.uppercase()
-                                    },
-                                style = StayMateText12,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-
-                        if (
-                            request.status ==
-                            LeaveRequestStatus.PENDING
-                        ) {
-
-                            Row(
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(8.dp)
-                            ) {
-
-                                OutlinedButton(
-                                    onClick = {
-                                        approvingLeaveRequest = false
-                                        selectedLeaveRequestId =
-                                            request.id
-                                    }
-                                ) {
-                                    Text("Reject")
-                                }
-
-                                Button(
-                                    onClick = {
-                                        approvingLeaveRequest = true
-                                        selectedLeaveRequestId =
-                                            request.id
-                                    },
-                                    colors =
-                                        ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary
-                                        )
-                                ) {
-                                    Text("Approve")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            )
 
             HorizontalDivider()
 
             // PENDING INVITATIONS
 
-            val roomInvitations =
-                viewModel.pendingInvitationsForRoom(
-                    rentalId,
-                    room.id
-                )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
+
                 horizontalArrangement =
                     Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+
+                verticalAlignment =
+                    Alignment.CenterVertically
             ) {
 
                 Text(
@@ -1545,60 +1335,66 @@ private fun RoomManagementCard(
                 }
             }
 
-            // Only show invitation details if pending.
-
             roomInvitations.forEach { invitation ->
 
                 key(invitation.id) {
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+
+                        verticalAlignment =
+                            Alignment.CenterVertically,
+
                         horizontalArrangement =
                             Arrangement.spacedBy(8.dp)
                     ) {
 
                         Column(
                             modifier = Modifier.weight(1f),
+
                             verticalArrangement =
                                 Arrangement.spacedBy(3.dp)
                         ) {
 
                             Text(
-                                text = invitation.recipientUsername,
+                                text = invitation.tenantName,
                                 style = StayMateMedium13,
-                                color = MaterialTheme.colorScheme.onSurface
+
+                                color =
+                                    MaterialTheme.colorScheme.onSurface
                             )
 
                             Text(
                                 text = "Pending Approval",
                                 style = StayMateText12,
-                                color = MaterialTheme.colorScheme.secondary
+
+                                color =
+                                    MaterialTheme.colorScheme.secondary
                             )
                         }
 
                         TextButton(
+
+                            enabled =
+                                !viewModel.isInvitationBusy,
+
                             onClick = {
 
-                                val cancelled =
-                                    viewModel.cancelInvitation(
-                                        invitation.id
-                                    )
+                                viewModel.cancelCloudInvitation(
+                                    invitation.id
+                                ) { result ->
 
-                                feedbackError = !cancelled
+                                    feedback = result
 
-                                feedback =
-                                    if (cancelled) {
-                                        "Invitation cancelled."
-                                    } else {
-                                        "Unable to cancel invitation."
-                                    }
+                                    feedbackError =
+                                        result != "Invitation cancelled."
+                                }
                             }
                         ) {
+
                             Text(
                                 text = "Cancel",
-                                style = StayMateText13,
-                                color = MaterialTheme.colorScheme.error
+                                style = StayMateText13
                             )
                         }
                     }
@@ -1607,45 +1403,46 @@ private fun RoomManagementCard(
 
             HorizontalDivider()
 
-            // INVITE A STUDENT
+            // INVITE A TENANT
 
             Text(
-                text = "Invite a Student",
+                text = "Invite a Tenant",
                 style = StayMateSemiBold14,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            OutlinedTextField(
-                value = inviteUsername,
-                onValueChange = {
-                    inviteUsername = it
-                    feedback = ""
-                },
-                label = {
-                    Text("Student username")
-                },
-                placeholder = {
-                    Text("e.g. Nurin")
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                enabled = !room.isFull
+            Text(
+                text = "Select a tenant who has sent an enquiry " +
+                        "about this rental listing.",
+
+                style = StayMateText13,
+                color = MaterialTheme.colorScheme.secondary
             )
 
             Button(
+
                 onClick = {
-                    showInvitationConfirmation = true
+                    feedback = ""
+                    showInviteDialog = true
                 },
+
                 enabled =
-                    !room.isFull &&
-                            inviteUsername.isNotBlank(),
+                    !displayedIsFull &&
+                            !viewModel.isInvitationBusy &&
+                            !viewModel.isInvitationLoading &&
+                            viewModel.invitationError.isBlank() &&
+                            viewModel.isRentalDataServerConfirmed,
+
                 modifier = Modifier.fillMaxWidth(),
+
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
+                    containerColor =
+                        MaterialTheme.colorScheme.primary
                 )
             ) {
+
                 Text(
-                    text = "Send Invitation",
+                    text = "Invite a Tenant",
                     style = LocalTextStyle.current.stayMateSemiBold()
                 )
             }
@@ -1657,6 +1454,7 @@ private fun RoomManagementCard(
                 Text(
                     text = feedback,
                     style = StayMateText13,
+
                     color = if (feedbackError) {
                         MaterialTheme.colorScheme.error
                     } else {
@@ -1665,5 +1463,805 @@ private fun RoomManagementCard(
                 )
             }
         }
+    }
+}
+
+
+// =====================================
+// CLOUD TENANT SELECTION DIALOG
+// =====================================
+
+@Composable
+private fun CloudInviteTenantDialog(
+    rentalId: Int,
+    roomId: Int,
+    viewModel: StayMateViewModel,
+    onDismiss: () -> Unit,
+    onFeedback: (String) -> Unit
+) {
+
+    val eligibleTenants =
+        viewModel.getEligibleTenants(rentalId)
+
+    var selectedConversationId by remember {
+        mutableStateOf("")
+    }
+
+    var dialogFeedback by remember {
+        mutableStateOf("")
+    }
+
+    val selectedTenant =
+        eligibleTenants.firstOrNull {
+            it.id == selectedConversationId
+        }
+
+    AlertDialog(
+
+        onDismissRequest = {
+
+            if (!viewModel.isInvitationBusy) {
+                onDismiss()
+            }
+        },
+
+        title = {
+            Text("Invite a Tenant")
+        },
+
+        text = {
+
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(
+                        rememberScrollState()
+                    ),
+
+                verticalArrangement =
+                    Arrangement.spacedBy(8.dp)
+            ) {
+
+                Text(
+                    text = "Select a tenant who has contacted " +
+                            "you about this listing.",
+
+                    style = StayMateText15
+                )
+
+                if (eligibleTenants.isEmpty()) {
+
+                    Text(
+                        text = "No eligible tenants available. " +
+                                "Tenants must send an enquiry first.",
+
+                        style = StayMateText13,
+
+                        color =
+                            MaterialTheme.colorScheme.secondary
+                    )
+
+                } else {
+
+                    eligibleTenants.forEach { tenant ->
+
+                        key(tenant.id) {
+
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth(),
+
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+
+                                RadioButton(
+
+                                    selected =
+                                        selectedConversationId ==
+                                                tenant.id,
+
+                                    enabled =
+                                        !viewModel.isInvitationBusy,
+
+                                    onClick = {
+
+                                        selectedConversationId =
+                                            tenant.id
+
+                                        dialogFeedback = ""
+                                    }
+                                )
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+
+                                    verticalArrangement =
+                                        Arrangement.spacedBy(4.dp)
+                                ) {
+
+                                    Text(
+                                        text = tenant.tenantName,
+                                        style = StayMateSemiBold15
+                                    )
+
+                                    Text(
+                                        text = tenant.lastMessage,
+                                        style = StayMateText13,
+                                        maxLines = 2,
+
+                                        overflow =
+                                            TextOverflow.Ellipsis,
+
+                                        color =
+                                            MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (dialogFeedback.isNotBlank()) {
+
+                    Text(
+                        text = dialogFeedback,
+                        style = StayMateText13,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+
+        confirmButton = {
+
+            TextButton(
+
+                enabled =
+                    selectedTenant != null &&
+                            !viewModel.isInvitationBusy,
+
+                onClick = {
+
+                    dialogFeedback = ""
+
+                    viewModel.sendCloudInvitation(
+                        rentalId = rentalId,
+                        roomId = roomId,
+
+                        conversationId =
+                            selectedConversationId
+
+                    ) { result ->
+
+                        onFeedback(result)
+
+                        if (result == "Invitation sent.") {
+
+                            onDismiss()
+
+                        } else {
+
+                            dialogFeedback = result
+                        }
+                    }
+                }
+            ) {
+
+                Text(
+                    if (viewModel.isInvitationBusy) {
+                        "Sending..."
+                    } else {
+                        "Send Invitation"
+                    }
+                )
+            }
+        },
+
+        dismissButton = {
+
+            TextButton(
+                enabled = !viewModel.isInvitationBusy,
+                onClick = onDismiss
+            ) {
+                Text("Cancel")
+            }
+        }
+    )}
+
+    // =====================================
+    // TENANT LEAVE REQUEST SECTION
+    // =====================================
+
+    @Composable
+    private fun CloudLeaveRequestSection(
+        viewModel: StayMateViewModel,
+        onFeedback: (String) -> Unit
+    ) {
+
+        var showDialog by remember(viewModel.userName) {
+            mutableStateOf(false)
+        }
+
+        var reason by remember(viewModel.userName) {
+            mutableStateOf("")
+        }
+
+        val pendingRequest =
+            viewModel.myPendingCloudLeaveRequest()
+
+        val isBusy =
+            viewModel.isLeaveRequestBusy
+
+        if (showDialog) {
+
+            AlertDialog(
+
+                onDismissRequest = {
+
+                    if (!isBusy) {
+                        showDialog = false
+                    }
+                },
+
+                title = {
+                    Text("Request to Leave")
+                },
+
+                text = {
+
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(12.dp)
+                    ) {
+
+                        Text(
+                            "Your house representative must approve " +
+                                    "this request before your tenancy ends."
+                        )
+
+                        OutlinedTextField(
+                            value = reason,
+
+                            onValueChange = {
+
+                                if (it.length <= 500) {
+                                    reason = it
+                                }
+                            },
+
+                            label = {
+                                Text("Reason for leaving")
+                            },
+
+                            modifier = Modifier.fillMaxWidth(),
+
+                            minLines = 3,
+
+                            enabled = !isBusy,
+
+                            supportingText = {
+                                Text("${reason.length}/500")
+                            }
+                        )
+                    }
+                },
+
+                confirmButton = {
+
+                    TextButton(
+
+                        enabled =
+                            reason.isNotBlank() && !isBusy,
+
+                        onClick = {
+
+                            viewModel.sendCloudLeaveRequest(
+                                reason
+                            ) { result ->
+
+                                onFeedback(result)
+
+                                if (result == "Leave request sent.") {
+
+                                    showDialog = false
+                                    reason = ""
+                                }
+                            }
+                        }
+                    ) {
+
+                        Text(
+                            if (isBusy) {
+                                "Sending..."
+                            } else {
+                                "Send Request"
+                            }
+                        )
+                    }
+                },
+
+                dismissButton = {
+
+                    TextButton(
+
+                        enabled = !isBusy,
+
+                        onClick = {
+                            showDialog = false
+                        }
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        when {
+
+            viewModel.isLeaveRequestLoading -> {
+
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            viewModel.leaveRequestError.isNotBlank() -> {
+
+                Text(
+                    text = viewModel.leaveRequestError,
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                TextButton(
+                    enabled = !isBusy,
+                    onClick = {
+                        viewModel.observeCloudLeaveRequests()
+                    }
+                ) {
+                    Text("Retry")
+                }
+            }
+
+            pendingRequest != null -> {
+
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
+
+                        StatusPill(
+                            text = "Leave Request Pending",
+                            positive = false
+                        )
+
+                        Text(
+                            text = pendingRequest.reason,
+                            style = StayMateText13
+                        )
+
+                        Text(
+                            text = "Your tenancy remains active " +
+                                    "until the request is approved.",
+                            style = StayMateText13,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+
+                        OutlinedButton(
+
+                            enabled = !isBusy,
+
+                            onClick = {
+
+                                viewModel.cancelCloudLeaveRequest(
+                                    pendingRequest.id,
+                                    onFeedback
+                                )
+                            },
+
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Cancel Leave Request")
+                        }
+                    }
+                }
+            }
+
+            else -> {
+
+                val tenancy = viewModel.activeCloudTenancy
+
+                val latestRequest =
+                    viewModel.cloudLeaveRequests.firstOrNull {
+
+                        it.tenantUid == viewModel.currentUserUid &&
+                                it.invitationId == tenancy?.invitationId
+                    }
+
+                if (latestRequest?.status == "REJECTED") {
+
+                    Text(
+                        text = "Your previous leave request was rejected.",
+                        style = StayMateText13,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                OutlinedButton(
+
+                    enabled = !isBusy && tenancy != null,
+
+                    onClick = {
+                        reason = ""
+                        showDialog = true
+                    },
+
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
+                    Text(
+                        text = "Request to Leave",
+                        style =
+                            LocalTextStyle.current.stayMateSemiBold()
+                    )
+                }
+            }
+        }
+    }
+
+
+// =====================================
+// OWNER LEAVE REQUESTS SECTION
+// =====================================
+
+    @Composable
+    private fun CloudOwnerLeaveRequestsSection(
+        rentalId: Int,
+        roomId: Int,
+        viewModel: StayMateViewModel,
+        onFeedback: (String) -> Unit
+    ) {
+
+        val requests =
+            viewModel.pendingCloudLeaveRequestsForRoom(
+                rentalId,
+                roomId
+            )
+
+        var selectedRequest by remember(
+            rentalId,
+            roomId,
+            viewModel.userName
+        ) {
+            mutableStateOf<CloudLeaveRequest?>(null)
+        }
+
+        val requestToApprove = selectedRequest
+
+        if (requestToApprove != null) {
+
+            AlertDialog(
+
+                onDismissRequest = {
+
+                    if (!viewModel.isLeaveRequestBusy) {
+                        selectedRequest = null
+                    }
+                },
+
+                title = {
+                    Text("Approve Leave Request?")
+                },
+
+                text = {
+
+                    Text(
+                        "${requestToApprove.tenantName} will be " +
+                                "removed from this room and one rental " +
+                                "spot will become available."
+                    )
+                },
+
+                confirmButton = {
+
+                    TextButton(
+
+                        enabled = !viewModel.isLeaveRequestBusy,
+
+                        onClick = {
+
+                            viewModel.respondToCloudLeaveRequest(
+                                requestToApprove.id,
+                                true
+                            ) { result ->
+
+                                onFeedback(result)
+                                selectedRequest = null
+                            }
+                        }
+                    ) {
+                        Text("Approve")
+                    }
+                },
+
+                dismissButton = {
+
+                    TextButton(
+
+                        enabled = !viewModel.isLeaveRequestBusy,
+
+                        onClick = {
+                            selectedRequest = null
+                        }
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        Text(
+            text = "Leave Requests",
+            style = StayMateSemiBold14,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        when {
+
+            viewModel.isLeaveRequestLoading -> {
+
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            viewModel.leaveRequestError.isNotBlank() -> {
+
+                Text(
+                    text = viewModel.leaveRequestError,
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                TextButton(
+                    enabled = !viewModel.isLeaveRequestBusy,
+                    onClick = {
+                        viewModel.observeCloudLeaveRequests()
+                    }
+                ) {
+                    Text("Retry")
+                }
+            }
+
+            requests.isEmpty() -> {
+
+                Text(
+                    text = "No pending leave requests.",
+                    style = StayMateText13,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            else -> {
+
+                requests.forEach { request ->
+
+                    key(request.id) {
+
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+
+                            Column(
+
+                                modifier = Modifier.padding(12.dp),
+
+                                verticalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+
+                                Text(
+                                    text = request.tenantName,
+                                    style = StayMateSemiBold15
+                                )
+
+                                Text(
+                                    text = "Reason: ${request.reason}",
+                                    style = StayMateText13
+                                )
+
+                                StatusPill(
+                                    text = "Pending",
+                                    positive = false
+                                )
+
+                                Row(
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(8.dp)
+                                ) {
+
+                                    OutlinedButton(
+
+                                        modifier = Modifier.weight(1f),
+
+                                        enabled =
+                                            !viewModel.isLeaveRequestBusy,
+
+                                        onClick = {
+
+                                            viewModel.respondToCloudLeaveRequest(
+                                                request.id,
+                                                false,
+                                                onFeedback
+                                            )
+                                        }
+                                    ) {
+                                        Text("Reject")
+                                    }
+
+                                    Button(
+
+                                        modifier = Modifier.weight(1f),
+
+                                        enabled =
+                                            !viewModel.isLeaveRequestBusy,
+
+                                        onClick = {
+                                            selectedRequest = request
+                                        }
+                                    ) {
+                                        Text("Approve")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+// =====================================
+// DELETE LISTING SECTION
+// =====================================
+
+@Composable
+private fun DeleteListingSection(
+    rental: Rental,
+    viewModel: StayMateViewModel
+) {
+
+    var showConfirmation by remember(rental.id) {
+        mutableStateOf(false)
+    }
+
+    var isDeleting by remember(rental.id) {
+        mutableStateOf(false)
+    }
+
+    var feedback by remember(rental.id) {
+        mutableStateOf("")
+    }
+
+    OutlinedButton(
+
+        onClick = {
+
+            feedback = ""
+
+            val blockReason =
+                viewModel.rentalDeletionBlockReason(rental)
+
+            if (blockReason != null) {
+
+                feedback = blockReason
+
+            } else {
+
+                showConfirmation = true
+            }
+        },
+
+        enabled = !isDeleting &&
+                viewModel.canEditRental(rental),
+
+        modifier = Modifier.fillMaxWidth(),
+
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = MaterialTheme.colorScheme.error
+        )
+
+    ) {
+
+        Text(
+            text = if (isDeleting) {
+                "Deleting..."
+            } else {
+                "Delete Listing"
+            },
+            style = LocalTextStyle.current.stayMateSemiBold()
+        )
+    }
+
+    if (feedback.isNotBlank()) {
+
+        Text(
+            text = feedback,
+            style = StayMateText13,
+            color = if (
+                feedback == "Listing deleted successfully."
+            ) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.error
+            }
+        )
+    }
+
+    if (showConfirmation) {
+
+        AlertDialog(
+
+            onDismissRequest = {
+                showConfirmation = false
+            },
+
+            title = {
+                Text("Delete Listing?")
+            },
+
+            text = {
+
+                Text(
+                    "Are you sure you want to delete " +
+                            "\"${rental.name}\"? " +
+                            "This action cannot be undone."
+                )
+            },
+
+            confirmButton = {
+
+                TextButton(
+
+                    onClick = {
+
+                        showConfirmation = false
+                        isDeleting = true
+
+                        viewModel.deleteCloudRental(
+                            rental.id
+                        ) { result ->
+
+                            isDeleting = false
+                            feedback = result
+                        }
+                    }
+                ) {
+
+                    Text(
+                        text = "Delete",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+
+            dismissButton = {
+
+                TextButton(
+                    onClick = {
+                        showConfirmation = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

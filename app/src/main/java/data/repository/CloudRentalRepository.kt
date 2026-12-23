@@ -8,6 +8,7 @@ import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import com.google.firebase.auth.FirebaseAuth
 
 // Rental listings together with their Firestore metadata.
 data class CloudRentalSnapshot(
@@ -92,5 +93,66 @@ class CloudRentalRepository {
     // Delete a rental listing.
     fun deleteRental(rentalId: String): Task<Void> {
         return rentals.document(rentalId).delete()
+    }
+
+    // =====================================
+// SAFE DELETE RENTAL LISTING
+// =====================================
+
+    fun deleteRental(
+        rentalId: String,
+        ownerUid: String
+    ): Task<Boolean> {
+
+        val firestore = FirebaseFirestore.getInstance()
+        val auth = FirebaseAuth.getInstance()
+
+        val rentalRef = firestore
+            .collection("rentals")
+            .document(rentalId)
+
+        return firestore.runTransaction { transaction ->
+
+            check(auth.currentUser?.uid == ownerUid) {
+                "Unauthorized account."
+            }
+
+            val snapshot = transaction.get(rentalRef)
+
+            check(snapshot.exists()) {
+                "Rental listing no longer exists."
+            }
+
+            check(
+                snapshot.getString("ownerUid") == ownerUid &&
+                        snapshot.getBoolean("isDemo") == false
+            ) {
+                "You cannot delete this listing."
+            }
+
+            val rooms = snapshot.get("rooms") as? List<*>
+                ?: error("Invalid room data.")
+
+            check(rooms.isNotEmpty()) {
+                "Invalid room data."
+            }
+
+            val allRoomsEmpty = rooms.all { item ->
+
+                val room = item as? Map<*, *>
+
+                room != null &&
+                        (room["occupiedCount"] as? Number)?.toInt() == 0 &&
+                        (room["occupantUids"] as? List<*>)?.isEmpty() == true
+            }
+
+            check(allRoomsEmpty) {
+                "Cannot delete a listing with active tenants."
+            }
+
+            transaction.delete(rentalRef)
+
+            true
+        }
     }
 }
